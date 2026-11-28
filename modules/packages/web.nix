@@ -151,14 +151,14 @@
 
       web-wahuu-games = bunApp {
         pname = "wahuu-games";
-        version = "0-unstable-2026-08-27";
+        version = "0-unstable-2026-11-28";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "9614eff7bdcfabb5c1e61313999443624541c233";
-          hash = "sha256-qCZlRLJP7UfKFnDqT1YwDRsOhLZeINNhBVUv35bpbVc=";
+          rev = "62dad9d5ca738a1993867e684cd6f78f4ab9b2f7";
+          hash = "sha256-sH16NMXGf5A8/8aMA5BQL52/DJqTNrsCwTgVyfgkpfM=";
         };
-        depsHash = "sha256-6OlNNRGbdcQ/pI1HySGO5rl4U3q/5VRFCREBQeut5Co=";
+        depsHash = "sha256-maiVJYm5K8PesmT8q1IYvHUZYFQEdzwJfESvqMYLgNM=";
         installPhase = ''
           mkdir -p $out/bin
           cp -r src dist index.html $out/
