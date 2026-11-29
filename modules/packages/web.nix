@@ -138,7 +138,7 @@
         pname = "juttu";
         version = "0-unstable-${builtins.substring 0 7 (inputs.juttu.rev or "unknown")}";
         src = inputs.juttu.outPath;
-        depsHash = "sha256-XKzcL0n7Yqdacrtlbkl7edxNTc2TH6so6epO/X7YqgU=";
+        depsHash = "sha256-v6VkfrQOj37WjIyXnN1Zr4MeCfVR6uvsXv2NsuROsoU=";
         buildCommand = "bun ./node_modules/vite/bin/vite.js build";
         installPhase = ''
           mkdir -p $out
