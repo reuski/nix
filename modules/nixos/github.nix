@@ -3,28 +3,40 @@
   flake.modules.nixos.github =
     {
       config,
+      lib,
       ...
     }:
     let
-      keyFile = config.sops.secrets."ssh/github-private-key".path;
+      repos = [
+        "juttu"
+        "hevi.live"
+      ];
     in
     {
-      # Private-repo access for flake inputs: add the public half of
-      # ssh/github-private-key as a read-only deploy key on each private repo,
-      # then pin it as git+ssh://git@github.com/<owner>/<repo>.git?ref=<branch>.
-      # Importing this module opts the host in; carry the key in its sops file.
-      sops.secrets."ssh/github-private-key" = { };
+      sops.secrets = lib.genAttrs (map (repo: "ssh/github-${repo}") repos) (_: { });
+      programs.git = {
+        enable = true;
+        config.url = lib.genAttrs' repos (
+          repo:
+          lib.nameValuePair "ssh://git@github-${repo}/reuski/${repo}" {
+            insteadOf = "ssh://git@github.com/reuski/${repo}";
+          }
+        );
+      };
 
       programs.ssh = {
         knownHosts.github = {
           hostNames = [ "github.com" ];
           publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
         };
-        extraConfig = ''
-          Host github.com
+        extraConfig = lib.concatMapStringsSep "\n" (repo: ''
+          Host github-${repo}
+            HostName github.com
+            BatchMode yes
+            StrictHostKeyChecking yes
             IdentitiesOnly yes
-            IdentityFile ${keyFile}
-        '';
+            IdentityFile ${config.sops.secrets."ssh/github-${repo}".path}
+        '') repos;
       };
     };
 }

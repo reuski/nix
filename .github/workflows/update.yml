@@ -32,7 +32,8 @@ jobs:
 
       - uses: ./.github/actions/private-ssh
         with:
-          key: ${{ secrets.NIX_BUILDER_KEY }}
+          juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
+          hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
 
       - name: Update inputs
         run: |
