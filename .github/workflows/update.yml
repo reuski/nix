@@ -58,8 +58,9 @@ jobs:
           bump branch https://github.com/reuski/reuski.dev modules/packages/web.nix web-reuski-dev
           bump branch https://github.com/reuski/beebud modules/packages/web.nix web-beebud
           bump branch https://github.com/reuski/wahuu.games modules/packages/web.nix web-wahuu-games
-          # nix-update also refreshes npmDeps; juttu's source is updated via flake.lock.
+          # These sources update via flake.lock; refresh their npmDeps hashes too.
           nix-update --flake --version=skip --override-filename modules/packages/web.nix web-juttu
+          nix-update --flake --version=skip --override-filename modules/packages/web.nix web-hevi-live
         timeout-minutes: 40
 
       - name: Format

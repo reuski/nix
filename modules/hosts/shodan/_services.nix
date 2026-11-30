@@ -38,6 +38,37 @@
         port = 3003;
         envFile = config.sops.secrets."web/juttu/env".path;
       };
+
+      hevi-live = {
+        domain = "hevi.live";
+        package = pkgs.web-hevi-live;
+        port = 3004;
+      };
+    };
+  };
+
+  systemd.services.sync-hevi-live = {
+    description = "Sync hevi.live gig sources";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = config.web.user;
+      Group = config.web.group;
+      StateDirectory = "web/hevi-live";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      TimeoutStartSec = "1h";
+      ExecStart = "${lib.getExe' config.web.services.hevi-live.package "sync-hevi-live"} --live";
+    };
+  };
+
+  systemd.timers.sync-hevi-live = {
+    timerConfig = {
+      OnCalendar = "daily";
+      Persistent = true;
     };
   };
 

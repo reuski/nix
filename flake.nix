@@ -26,6 +26,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    hevi-live = {
+      url = "git+ssh://git@github.com/reuski/hevi.live";
+      flake = false;
+    };
+
     skaldi = {
       url = "github:reuski/skaldi";
       inputs.nixpkgs.follows = "nixpkgs";

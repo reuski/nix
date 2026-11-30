@@ -22,6 +22,7 @@
           ;
         inherit (pkgs)
           web-beebud
+          web-hevi-live
           web-juttu
           web-reuski-dev
           web-wahuu-games

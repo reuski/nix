@@ -29,6 +29,6 @@ See `README.md` for layout, hosts, and commands.
 
 ## Checks
 
-Evaluation needs SSH access to the private `reuski/juttu` input. Before finishing,
+Evaluation needs SSH read access to `reuski/juttu` and `reuski/hevi.live`. Before finishing,
 run `nix fmt .`, `git diff --check`, and `nix flake check --no-build --all-systems`
 (full list in `README.md`).

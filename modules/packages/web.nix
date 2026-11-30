@@ -149,6 +149,21 @@
         '';
       };
 
+      web-hevi-live = bunApp {
+        pname = "hevi-live";
+        version = "0-unstable-${builtins.substring 0 7 (inputs.hevi-live.rev or "unknown")}";
+        src = inputs.hevi-live.outPath;
+        depsHash = "sha256-FP1c3iMhEU+S5H6Hr6UH6HrfN9bQX9vhdS1C3kqmv7s=";
+        installPhase = ''
+          mkdir -p $out
+          cp -r dist $out/dist
+          makeWrapper ${lib.getExe bun} $out/bin/web-hevi-live \
+            --add-flags "$out/dist/web.js"
+          makeWrapper ${lib.getExe bun} $out/bin/sync-hevi-live \
+            --add-flags "$out/dist/sync.js"
+        '';
+      };
+
       web-wahuu-games = bunApp {
         pname = "wahuu-games";
         version = "0-unstable-2026-11-28";

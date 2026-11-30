@@ -136,6 +136,22 @@
         "type": "github"
       }
     },
+    "hevi-live": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796063197,
+        "narHash": "sha256-uFIgBmPBRLPswdgZV2C7xikKMvYZK3EydfFnQOKf0Kg=",
+        "ref": "refs/heads/main",
+        "rev": "a3b41f6756d87acb0fb694fa0a97b1ac9535a9e9",
+        "revCount": 4,
+        "type": "git",
+        "url": "ssh://git@github.com/reuski/hevi.live"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/reuski/hevi.live"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -337,6 +353,7 @@
         "disko": "disko",
         "flake-parts": "flake-parts",
         "heimdash": "heimdash",
+        "hevi-live": "hevi-live",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "juttu": "juttu",
