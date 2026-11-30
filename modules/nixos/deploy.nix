@@ -190,8 +190,7 @@
                 if out=$(nix build "$deployment_flake#nixosConfigurations.$1.config.system.build.toplevel" \
                     --fallback --option tarball-ttl 0 --no-link --print-out-paths \
                     --max-jobs 1 --cores ${toString cfg.cores} 2>> "$2"); then
-                  attic push "local:${cfg.cache}" "$out" >> "$2" 2>&1
-                  return 0
+                  attic push "local:${cfg.cache}" "$out" >> "$2" 2>&1 && return 0
                 fi
                 [ "$attempt" -lt 3 ] && sleep $(( attempt * 30 ))
               done

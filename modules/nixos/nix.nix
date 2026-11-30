@@ -39,6 +39,7 @@
 
       system.autoUpgrade = {
         enable = true;
+        upgrade = false;
         flake = "github:reuski/nix/main#${config.networking.hostName}";
         flags = [
           "--option"
