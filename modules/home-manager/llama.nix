@@ -56,6 +56,7 @@
             "-DGGML_METAL_NDEBUG=ON"
             "-DGGML_OPENMP=OFF"
             "-DCMAKE_OSX_ARCHITECTURES=arm64"
+            "-DCMAKE_OSX_DEPLOYMENT_TARGET=${pkgs.stdenv.hostPlatform.darwinMinVersion}"
             "-DCMAKE_C_COMPILER=/usr/bin/clang"
             "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"
           ]
