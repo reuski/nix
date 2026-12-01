@@ -66,6 +66,7 @@
   };
 
   systemd.timers.sync-hevi-live = {
+    wantedBy = [ "timers.target" ];
     timerConfig = {
       OnCalendar = "daily";
       Persistent = true;
