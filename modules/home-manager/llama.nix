@@ -73,7 +73,6 @@
 
       shellArrayItems =
         values: lib.concatStringsSep "\n" (map (value: "            ${lib.escapeShellArg value}") values);
-      optionalArg = condition: values: lib.optionals condition values;
       validPresetValue =
         value:
         !(builtins.isString value)
@@ -105,15 +104,6 @@
       modelsType = types.addCheck (types.attrsOf presetSectionType) (
         models: models != { } && builtins.all validModelName (builtins.attrNames models)
       );
-      defaultPreset = {
-        gpu-layers = "auto";
-        flash-attn = "on";
-        fit = "on";
-        parallel = 1;
-        cache-type-k = "f16";
-        cache-type-v = "f16";
-        load-on-startup = false;
-      };
       routerPresetFile = pkgs.writeText "llama-models.ini" (
         lib.generators.toINI { } ({ "*" = cfg.defaults; } // cfg.models)
       );
@@ -122,10 +112,9 @@
         "${routerPresetFile}"
         "--models-max"
         "1"
-        "--models-autoload"
         "--metrics"
       ]
-      ++ optionalArg (!cfg.ui) [ "--no-ui" ]
+      ++ lib.optionals (!cfg.ui) [ "--no-ui" ]
       ++ [
         "--host"
         cfg.host
@@ -318,7 +307,7 @@
       };
 
       config = {
-        llama.defaults = lib.mapAttrs (_: lib.mkDefault) defaultPreset;
+        llama.defaults.parallel = lib.mkDefault 1;
         home.packages = [ llama ];
         home.sessionVariables.LLAMA_BASE_URL = "http://${cfg.host}:${toString cfg.port}";
       };
