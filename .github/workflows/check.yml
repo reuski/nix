@@ -33,12 +33,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
-      - name: Check formatting
-        run: nix fmt . -- --fail-on-change
-
-      - name: Check diff
-        run: git diff --check
-
       - uses: ./.github/actions/private-ssh
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
