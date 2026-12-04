@@ -10,6 +10,13 @@
     let
       gruvbox = config.profile.colors.gruvbox;
       fishHex = color: builtins.substring 1 6 color;
+      isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+      rexPath = lib.optionalString isDarwin ''
+        if test -n "$REX_BIN_DIR"
+          fish_add_path --path --prepend --move "$REX_BIN_DIR"
+        end
+      '';
+      zellijRexGuard = lib.optionalString isDarwin ''; and test -z "$REX_BLOCK"'';
       sopsEnv =
         if pkgs.stdenv.hostPlatform.isLinux then
           "/run/secrets/env"
@@ -58,7 +65,8 @@
             end
           end
 
-          if status is-interactive; and not set -q ZELLIJ; and test -z "$ZELLIJ_AUTO_ATTACHED"
+          ${rexPath}
+          if status is-interactive; and not set -q ZELLIJ; and test -z "$ZELLIJ_AUTO_ATTACHED"${zellijRexGuard}
             set -gx ZELLIJ_AUTO_ATTACHED 1
             ${lib.getExe pkgs.zellij} attach main --create
           end
@@ -66,11 +74,7 @@
         shellAbbrs = {
           g = "git";
           vi = "vim";
-          dl =
-            if pkgs.stdenv.hostPlatform.isDarwin then
-              "cd ~/Downloads"
-            else
-              "cd ${lib.escapeShellArg config.xdg.userDirs.download}";
+          dl = if isDarwin then "cd ~/Downloads" else "cd ${lib.escapeShellArg config.xdg.userDirs.download}";
           p = "cd ~/projects";
         };
         shellAliases = {
