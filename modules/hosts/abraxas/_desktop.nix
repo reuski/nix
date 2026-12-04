@@ -14,13 +14,10 @@
 
     CustomUserPreferences."com.superlogical.rex" = {
       "Workspace.darkThemeID" = "sonoran-dusk";
-      "Workspace.lightThemeID" = "silver-point-light";
       "Workspace.interfaceStyle" = "blendTheme";
       "Workspace.paneDensity" = "compact";
       "Workspace.sidebarPosition" = "right";
       "Workspace.sidebarShowsActivity" = false;
-      "Workspace.tabBarEdge" = "top";
-      "Workspace.tabIconTintMode" = "off";
       "Workspace.tabStyle" = "vertical";
       "Workspace.terminalFontName" = "Hack Nerd Font Mono";
       "Workspace.terminalFontPointSize" = 14.0;
