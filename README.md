@@ -101,6 +101,12 @@ sudo "$SYSTEM/sw/bin/darwin-rebuild" activate
 
 5. Verify as `reuski`: `test -r "$HOME/.config/sops-nix/secrets/ssh/id_ed25519"`.
 
+After switching to a new [Rex keymap](modules/home-manager/rex.nix), run
+`rex config check && rex config reload` in a Rex pane; the server does not watch `init.lua`.
+`Ctrl+Cmd+G` enters pane mode; press it again or press `Esc` to exit. If Rex is
+already open when [appearance preferences](modules/hosts/abraxas/_desktop.nix)
+change, reopen the app to pick them up.
+
 ## SOPS recipients
 
 1. On an authorized admin machine: replace the host's **public** age recipient in `.sops.yaml`; keep each file's recipient scope.

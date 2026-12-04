@@ -52,7 +52,6 @@
           persistent-apps = [
             "/Applications/Helium.app"
             "/Applications/Firefox Developer Edition.app"
-            "/Applications/Ghostty.app"
             "/Applications/Zed.app"
           ];
         };
