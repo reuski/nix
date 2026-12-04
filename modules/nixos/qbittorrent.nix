@@ -121,7 +121,10 @@
 
       config = mkIf cfg.enable {
         virtualisation.quadlet = {
-          pods.vpn.podConfig.publishPorts = [ "127.0.0.1:${port}:${port}" ];
+          pods.vpn.podConfig = {
+            exitPolicy = "continue";
+            publishPorts = [ "127.0.0.1:${port}:${port}" ];
+          };
 
           containers.gluetun = {
             containerConfig = {
