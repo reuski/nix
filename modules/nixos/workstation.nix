@@ -31,8 +31,10 @@ in
       };
 
       home-manager.users.${config.profile.username}.imports = [
+        homeManager.ghostty
         homeManager.secrets
         homeManager.ssh
+        homeManager.zellij
       ];
     };
 }

@@ -1,12 +1,12 @@
 # reuski/nix
 
-| [Host](modules/hosts) | Platform | Role |
-| --- | --- | --- |
-| `hiisi` | x86_64-linux | Niri laptop |
-| `sampo` | x86_64-linux | Plasma gaming desktop |
-| `shodan` | x86_64-linux | Web VPS |
-| `ukko` | x86_64-linux | Home server, deploy, backups |
-| `abraxas` | aarch64-darwin | MacBook |
+| [Host](modules/hosts) | Platform       | Role                         |
+| --------------------- | -------------- | ---------------------------- |
+| `hiisi`               | x86_64-linux   | Niri laptop                  |
+| `sampo`               | x86_64-linux   | Plasma gaming desktop        |
+| `shodan`              | x86_64-linux   | Web VPS                      |
+| `ukko`                | x86_64-linux   | Home server, deploy, backups |
+| `abraxas`             | aarch64-darwin | MacBook                      |
 
 - Shell snippets: Bash, from repo root. System switches include Home Manager.
 - [Inputs](flake.nix): SSH read access to **both** `reuski/juttu` and `reuski/hevi.live` on the evaluating machine.
@@ -197,11 +197,11 @@ sudo darwin-rebuild switch --flake .#abraxas       # on the Mac
 # For published main: use --flake 'github:reuski/nix/main#<host>' --refresh
 ```
 
-| Task | Command / reference |
-| --- | --- |
-| ukko deploy + cache status | `ssh root@ukko systemctl status deploy atticd attic-cache` |
-| Deploy now / inspect | `ssh root@ukko systemctl start deploy` · `ssh root@ukko journalctl -u deploy -n 80 --no-pager` |
-| AdGuard UI | `ssh -N -L 13000:127.0.0.1:3000 reuski@home.reuski.dev` → `http://127.0.0.1:13000` |
-| shodan tailnet / web restart | `sudo tailscale up` · `sudo systemctl restart web-beebud web-wahuu-games caddy` |
-| sampo ComfyUI | `sudo systemctl start comfyui` → `http://localhost:8188` · `sudo systemctl stop comfyui` |
-| ComfyUI models / outputs | `sudo install -o comfyui -g comfyui -Dm644 ./model.safetensors /var/lib/comfyui/models/checkpoints/model.safetensors` · `~/pictures/ComfyUI/` · [node config](modules/hosts/sampo/_comfyui.nix) |
+| Task                         | Command / reference                                                                                                                                                                             |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ukko deploy + cache status   | `ssh root@ukko systemctl status deploy atticd attic-cache`                                                                                                                                      |
+| Deploy now / inspect         | `ssh root@ukko systemctl start deploy` · `ssh root@ukko journalctl -u deploy -n 80 --no-pager`                                                                                                  |
+| AdGuard UI                   | `ssh -N -L 13000:127.0.0.1:3000 reuski@home.reuski.dev` → `http://127.0.0.1:13000`                                                                                                              |
+| shodan tailnet / web restart | `sudo tailscale up` · `sudo systemctl restart web-beebud web-wahuu-games caddy`                                                                                                                 |
+| sampo ComfyUI                | `sudo systemctl start comfyui` → `http://localhost:8188` · `sudo systemctl stop comfyui`                                                                                                        |
+| ComfyUI models / outputs     | `sudo install -o comfyui -g comfyui -Dm644 ./model.safetensors /var/lib/comfyui/models/checkpoints/model.safetensors` · `~/pictures/ComfyUI/` · [node config](modules/hosts/sampo/_comfyui.nix) |

@@ -9,15 +9,17 @@
     }:
     let
       gruvbox = config.profile.colors.gruvbox;
-      copyCommand = if pkgs.stdenv.hostPlatform.isDarwin then "pbcopy" else "wl-copy";
-      dataDir =
-        if pkgs.stdenv.hostPlatform.isDarwin then
-          "${config.home.homeDirectory}/Library/Application Support/org.Zellij-Contributors.Zellij"
-        else
-          "${config.xdg.dataHome}/zellij";
+      dataDir = "${config.xdg.dataHome}/zellij";
     in
     {
       home.packages = [ pkgs.zellij ];
+
+      programs.fish.interactiveShellInit = lib.mkAfter ''
+        if not set -q ZELLIJ; and test -z "$ZELLIJ_AUTO_ATTACHED"
+          set -gx ZELLIJ_AUTO_ATTACHED 1
+          ${lib.getExe pkgs.zellij} attach main --create
+        end
+      '';
 
       home.activation.zellijSetup = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         run mkdir -p ${lib.escapeShellArg dataDir}
@@ -41,7 +43,7 @@
         simplified_ui true
         pane_frames false
         mouse_mode true
-        copy_command "${copyCommand}"
+        copy_command "wl-copy"
         copy_on_select true
         session_serialization false
         show_startup_tips false

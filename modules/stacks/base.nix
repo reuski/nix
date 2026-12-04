@@ -8,8 +8,6 @@ in
     {
       imports = [
         generic.profile
-        homeManager.ghostty
-        homeManager.zellij
         homeManager.fish
         homeManager.bat
         homeManager.delta
