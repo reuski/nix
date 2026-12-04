@@ -25,6 +25,7 @@ in
         imports = [
           homeManager.dev
           homeManager.llama
+          homeManager.rex
         ];
 
         llama.models = {
