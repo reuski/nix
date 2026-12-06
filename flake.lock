@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796352728,
-        "narHash": "sha256-WCJhx2FSyKfD6WUafVV0uQdMSzxHh6deihCY1P5zvRg=",
+        "lastModified": 1796523853,
+        "narHash": "sha256-us7bWsz1Qd5gEaOZJKHCq27pdTbzyeg4hspXWum5Jhs=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "577bc862f3874459327c8b4cdf40c276c7e3f496",
+        "rev": "63721512e2c96f940a270931d83ed79cc5e57497",
         "type": "github"
       },
       "original": {
@@ -139,11 +139,11 @@
     "hevi-live": {
       "flake": false,
       "locked": {
-        "lastModified": 1796485116,
-        "narHash": "sha256-BY3Yd0c6SBaR2oKGbtE08ZUAbi9lijzh36YnH4Uk6Ig=",
+        "lastModified": 1796568317,
+        "narHash": "sha256-9qk21bccGbvnqcrwwMpop6MGHdGpXmO7FQ2Mmcdx/jU=",
         "ref": "refs/heads/main",
-        "rev": "e45ea92722f7517a1fa5f3c9e3be8f69b84ef611",
-        "revCount": 16,
+        "rev": "aebddbc3b29a3f9f7629b77b3f3d15d33d4da350",
+        "revCount": 19,
         "type": "git",
         "url": "ssh://git@github.com/reuski/hevi.live"
       },
@@ -159,11 +159,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796442876,
-        "narHash": "sha256-VjVgiw06w0p7noFCoSdJb61D+RtM8mHN+z3WCBzjlGA=",
+        "lastModified": 1796531898,
+        "narHash": "sha256-qbubcicmDsxsUVthUv5WFdfAdWdFfyQmlPjSkFQ4MZs=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "40c962e04f1b4b9cc9d3c2cbffd353671569e064",
+        "rev": "f06f91ad43ac40f9919a32d671feff3777260870",
         "type": "github"
       },
       "original": {
@@ -211,11 +211,11 @@
     "juttu": {
       "flake": false,
       "locked": {
-        "lastModified": 1795955686,
-        "narHash": "sha256-285b1ybf/VHvr7rMRGW/dNqycn8R15jjiy0GFzYpakE=",
+        "lastModified": 1796560445,
+        "narHash": "sha256-jE2ppYykCukGpAR3NNyeZcarKv9JVKhauWJQRa49aIE=",
         "ref": "refs/heads/main",
-        "rev": "a91280ce7f8a455001de87eb5ab1937184972c5a",
-        "revCount": 66,
+        "rev": "0ac67574d97e22c3b7028147905af35ff704fa36",
+        "revCount": 67,
         "type": "git",
         "url": "ssh://git@github.com/reuski/juttu"
       },
