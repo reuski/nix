@@ -12,8 +12,16 @@
         cacert
         fetchFromGitHub
         makeWrapper
+        playwright-driver
         stdenvNoCC
         ;
+
+      playwrightFirefox = playwright-driver.selectBrowsers {
+        withChromium = false;
+        withWebkit = false;
+        withFfmpeg = false;
+        withChromiumHeadlessShell = false;
+      };
 
       bunDeps =
         {
@@ -153,13 +161,16 @@
         pname = "hevi-live";
         version = "0-unstable-${builtins.substring 0 7 (inputs.hevi-live.rev or "unknown")}";
         src = inputs.hevi-live.outPath;
-        depsHash = "sha256-FP1c3iMhEU+S5H6Hr6UH6HrfN9bQX9vhdS1C3kqmv7s=";
+        depsHash = "sha256-KB90DefR5J1VZF0OtvTE6XIqu/k48Q2cdmKMWyEIg+E=";
         installPhase = ''
           mkdir -p $out
           cp -r dist $out/dist
+          # playwright-core is external so Bun can load it at runtime.
+          ln -s "$nodeModules" $out/node_modules
           makeWrapper ${lib.getExe bun} $out/bin/web-hevi-live \
             --add-flags "$out/dist/web.js"
           makeWrapper ${lib.getExe bun} $out/bin/sync-hevi-live \
+            --set PLAYWRIGHT_BROWSERS_PATH ${playwrightFirefox} \
             --add-flags "$out/dist/sync.js"
         '';
       };

@@ -56,6 +56,8 @@
       User = config.web.user;
       Group = config.web.group;
       StateDirectory = "web/hevi-live";
+      WorkingDirectory = "/var/lib/web/hevi-live";
+      Environment = "HOME=/var/lib/web/hevi-live";
       EnvironmentFile = "-${config.sops.templates."hevi-live-decision-env".path}";
       NoNewPrivileges = true;
       ProtectSystem = "strict";
