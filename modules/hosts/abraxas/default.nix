@@ -4,7 +4,7 @@ let
 in
 {
   configurations.darwin.abraxas.module =
-    { config, ... }:
+    { config, pkgs, ... }:
     {
       imports = [
         darwin.mac
@@ -26,6 +26,12 @@ in
           homeManager.dev
           homeManager.llama
           homeManager.rex
+        ];
+
+        home.packages = with pkgs; [
+          claude-code
+          codex
+          antigravity-cli
         ];
 
         llama.models = {
