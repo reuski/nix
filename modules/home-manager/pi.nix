@@ -20,6 +20,9 @@
         inherit webSource;
         python = lib.getExe' webPython "python3";
       };
+      delegateRunner = pkgs.replaceVars ./pi/delegate/scripts/run.sh {
+        timeout = lib.getExe' pkgs.coreutils "timeout";
+      };
     in
     {
       config = {
@@ -30,6 +33,8 @@
         home.file.".pi/agent/AGENTS.md".source = ./pi/rules.md;
 
         home.file.".pi/agent/skills/delegate/SKILL.md".source = ./pi/delegate/SKILL.md;
+
+        home.file.".pi/agent/skills/delegate/scripts/run.sh".source = delegateRunner;
 
         home.file.".pi/agent/skills/prioritize/SKILL.md".source = ./pi/prioritize/SKILL.md;
 

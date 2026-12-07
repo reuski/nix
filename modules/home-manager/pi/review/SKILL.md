@@ -22,7 +22,7 @@ Review locally and report in chat by default. Write nothing unless the user requ
 
 ## Review in depth
 
-- Delegate bounded discovery or an independent read-only review only when context savings or independent judgment justify it, before duplicating the exploration locally. Follow the delegate skill, provide the exact snapshot and dirty-work constraints, and request concise evidence, not an artifact. Tiny reviews stay local. Validate child findings yourself; the lead owns coverage and conclusions.
+- If delegating, request a read-only review of the exact snapshot and evidence in chat, not a report file. Verify findings against that snapshot.
 - Cover the full selected diff and trace changed behavior through surrounding code, callers, configuration, and tests instead of stopping at the changed lines. Use the corresponding snapshot's version of each file.
 - Report bugs, security issues, data loss, and breaking changes to interfaces, behavior, configuration, or deployment. Diff reviews cover issues introduced by the selected change; implementation reviews cover existing issues in the requested scope. Trace a concrete failure and check existing code/tests before reporting.
 - Skip style, cosmetic nits, speculative edge cases, generic test requests, and unrelated refactors. No quotas, no duplicates.

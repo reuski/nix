@@ -58,6 +58,10 @@
               end
             end
           end
+
+          if test -n "$REX_BIN_DIR"
+            fish_add_path --path --prepend --move "$REX_BIN_DIR"
+          end
         '';
         shellAbbrs = {
           g = "git";
