@@ -165,8 +165,12 @@
         installPhase = ''
           mkdir -p $out
           cp -r dist $out/dist
-          # playwright-core is external so Bun can load it at runtime.
-          ln -s "$nodeModules" $out/node_modules
+          # playwright-core is external so Bun loads it at runtime. Supply the
+          # Nixpkgs driver rather than the npm copy: the module and its browser
+          # revisions must come from the same nixpkgs, or Playwright looks for a
+          # firefox-* directory the PLAYWRIGHT_BROWSERS_PATH link farm lacks.
+          mkdir -p $out/node_modules
+          ln -s ${playwright-driver} $out/node_modules/playwright-core
           makeWrapper ${lib.getExe bun} $out/bin/web-hevi-live \
             --add-flags "$out/dist/web.js"
           makeWrapper ${lib.getExe bun} $out/bin/sync-hevi-live \
