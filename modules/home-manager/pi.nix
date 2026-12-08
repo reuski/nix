@@ -21,6 +21,7 @@
         python = lib.getExe' webPython "python3";
       };
       delegateRunner = pkgs.replaceVars ./pi/delegate/scripts/run.sh {
+        progress = ./pi/delegate/scripts/progress.ts;
         timeout = lib.getExe' pkgs.coreutils "timeout";
       };
     in

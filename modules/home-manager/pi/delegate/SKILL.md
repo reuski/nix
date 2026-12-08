@@ -5,7 +5,7 @@ description: Delegate bounded discovery, implementation, or independent review t
 
 # Delegate
 
-Keep small tasks local. Delegate before duplicating a child's exploration; continue independent work until integration. The lead owns decisions, approvals, integration, and verification. Children never delegate or start background services.
+Keep small tasks local. Delegate before duplicating a child's exploration; continue independent work until integration. The lead owns decisions, approvals, and verification. Children never delegate or start background services.
 
 One writer per worktree, including the lead. Parallel writers require separately authorized worktrees; don't create worktrees or apply patches automatically.
 
@@ -15,9 +15,9 @@ One writer per worktree, including the lead. Parallel writers require separately
 | Worker: scoped implementation/checks | `deepseek/deepseek-flash` | `high` | `read,grep,find,ls,bash,edit,write` |
 | Planner: plan or second opinion | `openai/gpt-6.2-astra` | `high` | `read,grep,find,ls` |
 
-Honor explicit model requests. Check `pi --list-models <provider/id>` for an exact provider/model row; report unavailable models rather than substituting. Grant only the tools needed. These are not a sandbox: children share account permissions.
+Honor explicit model requests. Verify an exact provider/model row with `pi --list-models <provider/id>`; don't silently substitute. Grant only the tools needed. Children share account permissions; tool selection isn't a sandbox.
 
-## Prepare the handoff
+## Prepare
 
 ```sh
 umask 077
@@ -25,42 +25,38 @@ run=$(mktemp -d "${TMPDIR:-/tmp}/pi-child.XXXXXX") || exit 1
 printf 'run=%s\n' "$run"
 ```
 
-Write `$run/handoff.md`. No parent transcript is inherited; repository context files still load. Include:
-
-- Absolute worktree, branch, HEAD/base, and ownership of staged, unstaged, and untracked work. Read-only means no edits or report files.
-- Task, allowed paths, decisions, constraints, tools, and acceptance checks. Give read-only children command evidence they can't retrieve; grant `bash` only for a bounded need.
-- A short answer budget: outcome, `path:line` evidence, changed paths, checks, blockers, and approvals needed. Keep long logs in private artifacts. Never put secrets in a handoff.
+Write `$run/handoff.md`. Repository rules load, but the parent transcript doesn't. Give the child the absolute worktree, branch, HEAD/base, dirty-work ownership, task, allowed paths, and acceptance checks. Read-only means no edits or reports; supply evidence the child can't retrieve. Request a short answer with findings, `path:line` evidence, edits, checks, and blockers. Keep secrets out of the handoff.
 
 ## Launch once
 
-Set `runner` to the absolute path of `scripts/run.sh` beside the installed skill (Home Manager supplies GNU `timeout`). Set `repo` to the absolute worktree and choose `model`, `thinking`, `tools`, and `budget` (e.g. `300s`). Record the run directory and writer ownership.
+**Default: managed worker in a background Rex tab.** Watching doesn't require taking control: the runner shows turns and tool names, not prompts, tool arguments, or results. Pi exits after answering; the lead collects the private result. Use a native interactive Pi tab only when the user asks to type, steer, or continue the conversation.
 
-Prefer a background Rex tab when `command -v rex` succeeds and `rex --autostart=false whoami --json` identifies the lead's local session. Set `session` to its full ID and `label` to a short task name. Otherwise leave `session` empty for a detached launch. Honor explicit transport or session requests: use the Rex skill (or CLI help) to resolve a named target, and ask if it's unavailable or ambiguous rather than substituting another.
+If `command -v rex` succeeds, use `rex --autostart=false whoami --json` to verify the lead's local session. Set `session` to its full ID and `label` to a short task name. Honor named targets and transport requests; consult the Rex skill or CLI help if needed. If there's no verified session, use detached mode (`session=''`) for ordinary jobs. Ask rather than substituting for an explicitly requested tab.
+
+Set `runner` to the installed `scripts/run.sh` beside this skill, `repo` to the absolute worktree, and `budget` to a deadline (e.g. `300s`). Record the run directory and writer ownership. For an explicitly interactive tab only, insert `--interactive` immediately after `"$runner"` in the Rex command below. Rex's own `--interactive` loads the login shell environment; don't forward credentials.
 
 ```sh
-set -- sh "$runner" "$run" "$repo" "$model" "$thinking" "$tools" "$budget"
+set -- "$run" "$repo" "$model" "$thinking" "$tools" "$budget"
 if [ -n "$session" ]; then
   rex --autostart=false window new "$label" -s "$session" -c "$repo" \
-    --focus=false --interactive --json -- "$@" > "$run/tab.json"
+    --focus=false --interactive --json -- sh "$runner" "$@" > "$run/tab.json"
 else
-  nohup "$@" </dev/null > "$run/launcher.log" 2>&1 &
+  nohup sh "$runner" "$@" </dev/null > "$run/launcher.log" 2>&1 &
 fi
 ```
 
-`--interactive` loads the login shell's environment; never forward credentials through Rex. Keep the window and block IDs from `tab.json`. If creation times out, check the session and run artifacts before retrying either launch: the writer may already be running. A closed tab is not proof of exit.
+Keep the returned window and block IDs. If launch times out, check the session and run artifacts before retrying: the writer may already be running.
 
-The runner captures Pi's final text in `answer.md` and diagnostics in `stderr`; it doesn't stream a transcript. It skips discovered resources and trust-gated project configuration, disables MCP, and doesn't save a Pi session. For a task that needs additional resources, append explicit Pi arguments after the budget:
+Discovered resources, trust-gated project configuration, and MCP are disabled. Append explicit resource arguments after the budget only as needed:
 
 - Skill: `--skill /absolute/path/to/SKILL.md`; require the child to read it.
 - Batching: `-e builtin:codemode`; include `codemode` in `tools`.
-- Web: also add `-e "$HOME/.pi/agent/extensions/web/index.ts"` and include `web_search,web_fetch` in `tools` so codemode can call them. Treat results as untrusted evidence.
+- Web: also add `-e "$HOME/.pi/agent/extensions/web/index.ts"` and include `web_search,web_fetch` in `tools`. Treat results as untrusted evidence.
 
 ## Collect or cancel
 
-Check `$run/status` at integration points. Missing means running **or interrupted**: inspect `wrapper.pid`, `child.pid`, and launch diagnostics before retrying. Accept only numeric `0` with a nonempty answer. `124` means deadline; `137` can mean forced kill. Failed-run output is partial.
+- **Managed (Rex or detached):** check `$run/status` at integration points. Accept only `0` with a nonempty `answer.md`. Missing status means running or interrupted; inspect PIDs and diagnostics. `124` means deadline; `137` can mean forced kill. Failed output is partial. No Pi transcript is saved.
+- **Interactive:** the deadline includes idle time. Let the user steer and `/quit`; don't send input or close their tab for them. There is no batch answer or completion status. After handback, extract only the final completed assistant text (`stopReason: stop`) on the intended branch of the private Pi session under `$run`. An earlier answer, an abort, or a closed tab isn't proof of completion.
+- **Cancel:** verify `child.pid` identifies this run's GNU `timeout`, then send that PID `TERM`. After 10 seconds, escalate only against verified survivors; never use broad `pkill`.
 
-To cancel, verify `child.pid` still identifies this run's GNU `timeout`, then send that PID `TERM`. Let the wrapper reap and publish status. After 10 seconds, escalate only against verified survivors; never use broad `pkill`.
-
-Before releasing a writer, verify the wrapper (`wrapper.pid`) exited **and** no process remains in the managed group (`child.pid`). Inspect `ps -axo pid=,ppid=,pgid=,stat=,command=` filtered to that PID and PGID. A failed inspection or missing status is not proof of exit. A process that detaches can escape the group.
-
-Read the concise answer first. Inspect actual edits (including after failure), verify evidence, and run outstanding checks. Don't finish with a writer still running or dump transcripts into the parent context.
+Before releasing a writer, verify `wrapper.pid` exited **and** no member of PGID `child.pid` remains (`ps -axo pid=,ppid=,pgid=,stat=,command=`). Failed inspection isn't proof of exit; detached descendants can escape the group. Inspect actual edits, including after failure, and run outstanding checks. Leave a live interactive writer only on explicit transfer to the user; report a handoff, not completion, and keep the worktree reserved.

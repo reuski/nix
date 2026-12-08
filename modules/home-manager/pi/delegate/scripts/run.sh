@@ -1,19 +1,36 @@
 #!/bin/sh
-# $1 run dir, $2 repo, $3 model, $4 thinking, $5 tools, $6 budget. Extra args go to pi.
 set -eu
 umask 077
+interactive=
+if [ "${1-}" = --interactive ]; then interactive=1; shift; fi
+if [ "$#" -lt 6 ]; then
+  printf 'usage: %s [--interactive] <run> <repo> <model> <thinking> <tools> <budget> [pi args...]\n' "$0" >&2
+  exit 2
+fi
 run=$1; repo=$2; model=$3; thinking=$4; tools=$5; budget=$6
 shift 6
 status() { printf '%s\n' "$1" > "$run/status.tmp" && mv "$run/status.tmp" "$run/status"; }
+if [ -n "$interactive" ] && { [ ! -t 0 ] || [ ! -t 1 ]; }; then
+  printf 'run.sh: --interactive needs a TTY on stdin and stdout\n' >&2
+  status 2
+  exit 2
+fi
 printf '%s\n' "$$" > "$run/wrapper.pid"
 printf 'active run=%s\n' "$run"
 cd -- "$repo" || { status 1; printf 'done rc=1 run=%s\n' "$run"; exit 1; }
-"@timeout@" --kill-after=10s "$budget" \
-  pi --print --mode text --no-session --model "$model" --thinking "$thinking" \
+set -- "@timeout@" --kill-after=10s "$budget" \
+  pi --model "$model" --thinking "$thinking" \
   --no-extensions --no-mcp --no-skills --no-prompt-templates --no-approve \
   --tools "$tools" \
   --append-system-prompt 'Delegated child: never delegate. Follow the handoff and repository rules. Stay in scope. Report evidence, edits, checks, and blockers. Return approval requests to the lead.' \
-  "$@" < "$run/handoff.md" > "$run/answer.md" 2> "$run/stderr" &
+  "$@"
+if [ -n "$interactive" ]; then
+  printf '%s\n' "$$" > "$run/child.pid"
+  exec "$@" --session-dir "$run" "@$run/handoff.md"
+elif [ -t 1 ]; then
+  set -- "$@" -e "@progress@"
+fi
+"$@" --print --no-session < "$run/handoff.md" > "$run/answer.md" 2> "$run/stderr" &
 child=$!
 # GNU timeout's PID is also its managed PGID; never use --foreground.
 if ! printf '%s\n' "$child" > "$run/child.pid"; then
