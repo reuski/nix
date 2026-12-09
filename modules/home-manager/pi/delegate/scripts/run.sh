@@ -30,17 +30,23 @@ if [ -n "$interactive" ]; then
 elif [ -t 1 ]; then
   set -- "$@" -e "@progress@"
 fi
+activity() {
+  if [ -t 1 ] && [ -n "${REX_BLOCK:-}" ]; then
+    printf '\033]7501;state=%s:app=pi\033\\' "$1" || :
+  fi
+}
 "$@" --print --no-session < "$run/handoff.md" > "$run/answer.md" 2> "$run/stderr" &
 child=$!
-# GNU timeout's PID is also its managed PGID; never use --foreground.
 if ! printf '%s\n' "$child" > "$run/child.pid"; then
   kill -TERM "$child" 2>/dev/null || :
   wait "$child" || :
   status 1; exit 1
 fi
+activity working
 rc=0
 wait "$child" || rc=$?
 if [ "$rc" -eq 0 ] && [ ! -s "$run/answer.md" ]; then rc=1; fi
 status "$rc"
+if [ "$rc" -eq 0 ]; then activity done; else activity error; fi
 printf 'done rc=%s run=%s\n' "$rc" "$run"
 exit "$rc"

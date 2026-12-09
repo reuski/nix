@@ -31,9 +31,9 @@ Write `$run/handoff.md`. Repository rules load, but the parent transcript doesn'
 
 **Default: managed worker in a background Rex tab.** Watching doesn't require taking control: the runner shows turns and tool names, not prompts, tool arguments, or results. Pi exits after answering; the lead collects the private result. Use a native interactive Pi tab only when the user asks to type, steer, or continue the conversation.
 
-If `command -v rex` succeeds, use `rex --autostart=false whoami --json` to verify the lead's local session. Set `session` to its full ID and `label` to a short task name. Honor named targets and transport requests; consult the Rex skill or CLI help if needed. If there's no verified session, use detached mode (`session=''`) for ordinary jobs. Ask rather than substituting for an explicitly requested tab.
+Honor an explicit target or transport. Otherwise use the lead's pane, not the app's focus: if `$REX_BLOCK` is set and `rex --autostart=false whoami --json` returns that `.block_id`, use its full `.session_id` as `session`. Give the tab a short task `label`. Without a verified session, use detached mode (`session=''`); ask rather than substituting for a requested tab. For Rex discovery, consult the installed Rex skill or `rex skill show`.
 
-Set `runner` to the installed `scripts/run.sh` beside this skill, `repo` to the absolute worktree, and `budget` to a deadline (e.g. `300s`). Record the run directory and writer ownership. For an explicitly interactive tab only, insert `--interactive` immediately after `"$runner"` in the Rex command below. Rex's own `--interactive` loads the login shell environment; don't forward credentials.
+Set `runner` to the installed `scripts/run.sh` beside this skill, `repo` to the absolute worktree, and `budget` to a deadline (e.g. `300s`). Record the run directory and writer ownership. For an explicitly interactive tab only, insert `--interactive` immediately after `"$runner"` in the Rex command below. Rex's `--interactive` also reads the shell's interactive startup files; don't forward credentials.
 
 ```sh
 set -- "$run" "$repo" "$model" "$thinking" "$tools" "$budget"
