@@ -3,7 +3,7 @@ import { Type } from "typebox";
 import { baseTools, createDelegateTool } from "@delegateSource@/index.ts";
 
 const optional = Type.Optional;
-const action = StringEnum(["start", "check", "cancel"]);
+const action = StringEnum(["start", "check", "cancel", "release"]);
 const parameters = Type.Object({
   action, task: optional(Type.String({ description: "Handoff for start; no transcript is copied." })),
   id: optional(Type.String()), waitMs: optional(Type.Integer({ minimum: 0, maximum: 30000 })),
@@ -21,5 +21,5 @@ const handle = Type.Object({ id: Type.String(), state: Type.String(), answer: op
 export default function (pi) {
   pi.registerTool({ ...createDelegateTool(pi, { runner: "@runner@", timeoutBin: "@timeout@", clampThinkingLevel }), parameters,
     outputSchema: Type.Object({ action, ok: Type.Boolean(), message: Type.String(), run: optional(handle),
-      runs: optional(Type.Array(handle)), started: optional(Type.Boolean()), cancelled: optional(Type.Boolean()) }, { additionalProperties: true }) });
+      runs: optional(Type.Array(handle)), started: optional(Type.Boolean()), cancelled: optional(Type.Boolean()), released: optional(Type.Boolean()) }, { additionalProperties: true }) });
 }

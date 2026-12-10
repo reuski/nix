@@ -36,7 +36,6 @@ afterAll(() => {
 
 function parent({ active = allTools, callable = active, approve, rexTimeoutMs = 2000 }:
   { active?: string[]; callable?: string[]; approve?: boolean; rexTimeoutMs?: number } = {}) {
-  const confirms: string[] = [];
   const tool = createDelegateTool({ getActiveTools: () => active } as ExtensionAPI, {
     runner, stateRoot, rexCommand: rex, rexTimeoutMs, agentDir: root, timeoutBin: Bun.which("timeout")!,
     clampThinkingLevel: (m, level) => m.reasoning ? level : "off",
@@ -45,7 +44,7 @@ function parent({ active = allTools, callable = active, approve, rexTimeoutMs = 
     cwd: root, model: { provider: "test", id: "model" }, thinkingLevel: "medium",
     modelRegistry: { find: (_provider: string, id: string) => id !== "missing" && { reasoning: id !== "plain" } },
     sessionManager: { getSessionId: () => "parent" }, tools: callable.map(name => ({ name })),
-    hasUI: approve !== undefined, ui: { confirm: async (_: string, scope: string) => { confirms.push(scope); return approve; } },
+    hasUI: approve !== undefined, ui: approve === undefined ? undefined : { confirm: async () => approve },
   } as unknown as ExtensionToolContext;
   type Params = Parameters<typeof tool.execute>[1];
   async function call(p: Params, signal?: AbortSignal) {
@@ -54,33 +53,31 @@ function parent({ active = allTools, callable = active, approve, rexTimeoutMs = 
       text: string; isError: boolean; run: { id: string; command: string; answer?: string }; runs: { id: string; answer?: string }[];
     };
   }
-  return { call, confirms, start: (options: Partial<Params> = {}) => call({ action: "start", task: "Trace the setting.", transport: "supervised", ...options }) };
+  return { call, start: (options: Partial<Params> = {}) => call({ action: "start", task: "Trace the setting.", transport: "supervised", ...options }) };
 }
 
-test("presets respect caller capabilities and require approval for effective writers", async () => {
-  const p = parent({ approve: true });
+test("headless presets respect caller capabilities and dispatch writers without approval", async () => {
+  const p = parent();
+  process.env.REX_BLOCK = "mine";
   for (const [preset, model, thinking, tools] of [
     ["scout", "openai/gpt-6.2-sol", "medium", readTools],
     ["planner", "openai/gpt-6.2-astra", "high", readTools],
     ["worker", "deepseek/deepseek-flash", "high", allTools],
-  ] as const) expect((await p.start({ preset })).run).toMatchObject({ model, thinking, tools, writable: preset === "worker" });
-  expect(p.confirms).toHaveLength(1);
+  ] as const) expect((await p.start({ preset })).run).toMatchObject({ started: true, model, thinking, tools, writable: preset === "worker" });
   expect((await parent().start({ preset: "worker", tools: ["grep"] })).run).toMatchObject({ writable: false, tools: ["grep"] });
   expect((await parent({ active: ["read"] }).start({ preset: "worker" })).run).toMatchObject({ tools: ["read"] });
-  await expect(parent().start({ preset: "worker" })).rejects.toThrow("UI confirmation");
   await expect(parent({ active: ["read"] }).start({ tools: ["bash"] })).rejects.toThrow("not available to the caller");
   expect((await p.start({ preset: "planner", model: "test/plain" })).run).toMatchObject({ model: "test/plain", thinking: "off" });
   await expect(p.start({ model: "test/missing" })).rejects.toThrow("Exact model");
 });
 
-test("manual hold quotes the authorized worktree and loads only requested resources", async () => {
+test("manual hold quotes the requested worktree and loads only requested resources", async () => {
   const repo = join(root, "someone's checkout"); mkdirSync(repo);
   const skill = join(root, "skills/review/SKILL.md"), web = join(root, "extensions/web/index.ts");
   mkdirSync(join(root, "skills/review"), { recursive: true }); mkdirSync(join(root, "extensions/web"), { recursive: true });
   symlinkSync(runner, skill); symlinkSync(runner, web);
-  const p = parent({ active: ["read", "codemode"], callable: ["read", "web_search", "web_fetch"], approve: true });
+  const p = parent({ active: ["read", "codemode"], callable: ["read", "web_search", "web_fetch"] });
   const { run } = await p.start({ worktree: repo, resources: { skill: "review", web: true }, transport: "hold" });
-  expect(p.confirms[0]).toContain(repo);
   expect(existsSync(join(dir(run.id), "argv"))).toBe(false);
   execFileSync("sh", ["-c", run.command]);
   expect(args(run.id)).toEqual(["--keep-open", dir(run.id), repo, "test/model", "medium", "read,codemode,web_search,web_fetch", "300s",
@@ -135,16 +132,25 @@ test("a resumed parent retrieves the answer by ID, never in the listing", async 
   expect(runs.map(r => r.id)).toEqual([run.id]); expect(runs[0]).not.toHaveProperty("answer");
 });
 
-test("a supervised cancellation requires consent and an aborted start does not dispatch", async () => {
+test("an unstarted writer can be withdrawn headlessly; only live held runs ask before stopping", async () => {
   const p = parent(), stop = parent({ approve: false });
   await expect(p.call({ action: "start", task: "Do not start" }, AbortSignal.abort())).rejects.toThrow("aborted before dispatch");
   expect((await p.call({ action: "check" })).runs).toEqual([]);
-  const { run } = await p.start();
+  const prepared = await p.start({ preset: "worker", transport: "hold" });
+  expect(await p.call({ action: "cancel", id: prepared.run.id })).toMatchObject({ cancelled: true, released: true });
+  const { run } = await p.start({ preset: "worker" });
   const wrapper = Bun.spawn(["sh", "-c", "read -r line", "sh", dir(run.id)], { stdin: "pipe" });
   try {
     writeFileSync(join(dir(run.id), "wrapper.pid"), `${wrapper.pid}\n`);
     const cancel = { action: "cancel", id: run.id } as const;
-    await expect(p.call(cancel)).rejects.toThrow("UI confirmation");
+    expect(await p.call(cancel)).toMatchObject({ cancelled: false, message: "Unverified timeout process" });
+    writeFileSync(join(dir(run.id), "control"), "held");
+    await expect(p.call(cancel)).rejects.toThrow("is held");
     expect(await stop.call(cancel)).toMatchObject({ cancelled: false, run: { state: "running" } });
+    rmSync(join(dir(run.id), "control"));
+    const meta = join(dir(run.id), "metadata.json");
+    const legacy = JSON.parse(read(meta)); delete legacy.persistentHold;
+    writeFileSync(meta, JSON.stringify(legacy));
+    await expect(p.call(cancel)).rejects.toThrow("is held");
   } finally { wrapper.stdin.end(); await wrapper.exited; }
 });

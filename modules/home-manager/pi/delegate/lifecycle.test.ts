@@ -46,9 +46,8 @@ test("runs are private, session-scoped, and reject unsafe inputs", () => {
   expect(() => lc.check("other", run.id)).toThrow("Unknown delegated run");
   expect(() => lc.check(owner, "../escape")).toThrow("identifier");
   expect(() => prepare({ sessionId: "../escape" })).toThrow("identifier");
-  for (const tool of ["bash", "edit", "write"]) expect(() => prepare({ tools: [tool] })).toThrow("grant");
   expect(() => prepare({ budget: "0.0s" })).toThrow("positive deadline");
-  expect(() => prepare({ writable: true })).toThrow("Git worktree");
+  expect(() => prepare({ tools: ["write"] })).toThrow("Git worktree");
 });
 
 test("the writer claim and the child ignore Git redirection", async () => {
@@ -57,7 +56,7 @@ test("the writer claim and the child ignore Git redirection", async () => {
   const saved = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   try {
     Object.assign(process.env, env);
-    const run = prepare({ repo: tree, writable: true, tools: ["bash"] });
+    const run = prepare({ repo: tree, tools: ["bash"] });
     const output = join(run.dir, "actual-tree");
     expect(run.metadata.worktree).toBe(tree);
     expect(await start(run, { ...env, CAPTURE_TREE: output }).exited).toBe(0);
@@ -70,8 +69,8 @@ test("the writer claim and the child ignore Git redirection", async () => {
 test("writer exclusion survives aliases, stale releases, and a delayed launch after withdrawal", async () => {
   const tree = gitRepo(), sub = join(tree, "sub"), alias = join(root, "alias");
   mkdirSync(sub); symlinkSync(tree, alias);
-  const first = prepare({ repo: alias, writable: true, tools: ["edit"] });
-  const rival = () => prepare({ repo: sub, sessionId: "other", writable: true, tools: ["write"] });
+  const first = prepare({ repo: alias, tools: ["edit"] });
+  const rival = () => prepare({ repo: sub, sessionId: "other", tools: ["write"] });
   expect(rival).toThrow("already has a delegated writer");
   expect(prepare({ repo: sub }).metadata.worktree).toBeNull();
   expect(await start(first).exited).toBe(0);
@@ -88,7 +87,7 @@ test("age alone cannot invalidate a writer guard", () => {
   mkdirSync(writers, { recursive: true, mode: 0o700 });
   const guard = join(writers, createHash("sha256").update(tree).digest("hex") + ".guard");
   writeFileSync(guard, "occupied"); utimesSync(guard, 1, 1);
-  expect(() => prepare({ repo: tree, writable: true })).toThrow("claim is busy");
+  expect(() => prepare({ repo: tree, tools: ["write"] })).toThrow("claim is busy");
   expect(read(guard)).toBe("occupied");
 });
 
@@ -110,31 +109,37 @@ test("only a published, nonblank answer is returned, with a bounded UTF-8 previe
 
 test("unknown exit and abnormal bash exit keep ownership; a definitive preflight failure does not", async () => {
   const tree = gitRepo();
-  const worker = (model: string) => prepare({ repo: tree, writable: true, tools: ["bash"], model, budget: "0.3s" });
-  const unavailable = worker("missing/model");
+  const worker = (model: string) => prepare({ repo: tree, tools: ["bash"], model, budget: "0.3s" });
+  const unavailable = worker("fixture/mod");
   expect(await start(unavailable).exited).toBe(69);
+  expect(existsSync(join(unavailable.dir, "no-task"))).toBe(true);
+  expect(existsSync(join(unavailable.dir, "answer.md"))).toBe(false);
   const bash = worker("fixture/model");
-  expect(await start(bash, { DELAY: "3" }).exited).toBe(124);
-  expect(lc.releaseWriter(owner, bash.id)).toMatchObject({ released: false, state: "failed" });
-  expect(() => worker("fixture/model")).toThrow("already has a delegated writer");
-
-  const orphan = prepare({ repo: gitRepo(), tools: ["edit"], writable: true });
-  const dead = Bun.spawn(["sh", "-c", "exit 0"]); await dead.exited;
-  writeFileSync(join(orphan.dir, "wrapper.pid"), `${dead.pid}\n`);
-  expect(lc.releaseWriter(owner, orphan.id)).toMatchObject({ released: false, state: "interrupted" });
-});
-
-test("a deadline does not roll back a partial edit", async () => {
-  const tree = gitRepo(), edit = join(tree, "partial.txt");
-  const run = prepare({ repo: tree, writable: true, tools: ["edit"], budget: "0.3s" });
-  expect(await start(run, { EDIT: edit, DELAY: "3" }).exited).toBe(124);
+  const edit = join(tree, "partial.txt");
+  const child = start(bash, { EDIT: edit, DELAY: "3" });
+  expect(await child.exited).toBe(124);
   expect(read(edit)).toBe("partial edit");
-  expect(lc.releaseWriter(owner, run.id)).toMatchObject({ released: true, state: "failed" });
+  expect(existsSync(join(bash.dir, "answer.md"))).toBe(false);
+  expect(lc.releaseWriter(owner, bash.id)).toMatchObject({ released: false, state: "failed" });
+  expect(() => worker("fixture/model")).toThrow(`release with id ${bash.id}`);
+  expect(() => lc.releaseWriter("other", bash.id, true)).toThrow("Unknown delegated run");
+  writeFileSync(join(bash.dir, "wrapper.pid"), `${process.pid}\n`);
+  expect(lc.releaseWriter(owner, bash.id, true)).toMatchObject({ released: false, reason: expect.stringContaining("still live") });
+  writeFileSync(join(bash.dir, "wrapper.pid"), `${child.pid}\n`);
+  expect(lc.releaseWriter(owner, bash.id, true).released).toBe(true);
+  expect(lc.releaseWriter(owner, bash.id).released).toBe(true);
+  const next = worker("fixture/model");
+  expect(lc.releaseWriter(owner, bash.id, true).released).toBe(false);
+  expect(lc.releaseWriter(owner, next.id, true).released).toBe(false);
+
+  const orphan = prepare({ repo: gitRepo(), tools: ["edit"] });
+  writeFileSync(join(orphan.dir, "wrapper.pid"), `${child.pid}\n`);
+  expect(lc.releaseWriter(owner, orphan.id)).toMatchObject({ released: false, state: "interrupted" });
 });
 
 test("interrupting a wait leaves the writer live; cancelling it cannot publish trapped TERM output", async () => {
   const tree = gitRepo(), edit = join(tree, "partial.txt");
-  const run = prepare({ repo: tree, writable: true, tools: ["edit"], budget: "10s" });
+  const run = prepare({ repo: tree, tools: ["edit"], budget: "10s" });
   const child = start(run, { EDIT: edit, DELAY: "3", TRAP_TERM: "1" });
   try {
     await until(() => existsSync(edit));

@@ -16,7 +16,6 @@ if [ -n "$PI_DELEGATE_RUN" ]; then
   printf '%s' "$line" > "$PI_DELEGATE_RUN/answer.pending"
 else
   read -r line || exit 4
-  if [ -n "$DELAY" ]; then sleep "$DELAY"; fi
   printf '%s' "$line"
 fi
 exit "$RC"
@@ -28,9 +27,9 @@ function prepare(task = "result") {
   writeFileSync(join(dir, "handoff.md"), `${task}\n`);
   return dir;
 }
-function start(dir: string, { flags = [] as string[], budget = "3s", tty = false, rc = "0", delay = "", model = "fixture/model", args = [] as string[], env = {} as Record<string, string> } = {}) {
-  return Bun.spawn(["/bin/sh", runner, ...flags, dir, root, model, "off", "read", budget, ...args], {
-    env: { PATH: `${root}:${process.env.PATH}`, RC: rc, DELAY: delay, ...env },
+function start(dir: string, { flags = [] as string[], tty = false, rc = "0", model = "fixture/model", args = [] as string[], env = {} as Record<string, string> } = {}) {
+  return Bun.spawn(["/bin/sh", runner, ...flags, dir, root, model, "off", "read", "3s", ...args], {
+    env: { PATH: `${root}:${process.env.PATH}`, RC: rc, ...env },
     ...(tty ? { terminal: { data() {} } } : { stdin: "ignore" as const, stdout: "ignore" as const, stderr: "ignore" as const }),
   });
 }
@@ -42,7 +41,7 @@ test("managed jobs publish only after clean exit; duplicate launch preserves the
   expect(await start(dir).exited).toBe(2);
   expect(read(dir, "status")).toBe("0\n");
   expect(read(dir, "answer.md")).toBe("result");
-  for (const [task, options, code] of [["partial", { rc: "3" }, 3], ["  ", {}, 1], ["slow", { budget: "0.1s", delay: "2" }, 124]] as const) {
+  for (const [task, options, code] of [["partial", { rc: "3" }, 3], ["  ", {}, 1]] as const) {
     const failed = prepare(task);
     expect(await start(failed, options).exited).toBe(code);
     expect(read(failed, "status")).toBe(`${code}\n`);
@@ -64,13 +63,6 @@ test("the child selects an exact provider/model without a credential override an
   expect(args).toContain("--no-extensions");
   expect(args).toContain("--no-mcp");
   expect(args).toContain("--no-skills");
-});
-
-test("a missing exact model in the launching environment never starts Pi", async () => {
-  const dir = prepare();
-  expect(await start(dir, { model: "fixture/mod" }).exited).toBe(69);
-  expect(existsSync(join(dir, "no-task"))).toBe(true);
-  expect(read(dir, "answer.md")).toBeUndefined();
 });
 
 test("supervision requires a real terminal and its child can read the keyboard", async () => {

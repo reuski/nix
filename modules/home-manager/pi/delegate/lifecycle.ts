@@ -12,26 +12,31 @@ type Transport = "managed" | "supervised" | "hold";
 type State = "prepared" | "running" | "succeeded" | "failed" | "withdrawn" | "interrupted" | "ambiguous";
 type Resources = { skill: string | null; codemode: boolean; web: boolean };
 interface Metadata {
-  version: 1; id: string; sessionId: string; createdAt: string;
+  version: 1; id: string; sessionId: string; createdAt: string; persistentHold?: boolean;
   repo: string; worktree: string | null; writable: boolean;
   model: string; thinking: string; tools: string[]; budget: string; transport: Transport; resources: Resources;
 }
 type Input = Pick<Metadata, "sessionId" | "repo" | "model" | "thinking" | "tools" | "budget"> & {
-  handoff: string; writable?: boolean; transport?: Transport; resources?: Resources;
+  handoff: string; transport?: Transport; resources?: Resources;
 };
 type Run = { dir: string; metadata: Metadata };
 export interface RunCheck {
   id: string; metadata: Metadata; state: State; terminal: boolean; success: boolean; detail: string; partial: boolean;
-  exitCode?: number; answer?: string; truncated?: boolean; resultPath?: string;
+  held: boolean; exitCode?: number; answer?: string; truncated?: boolean; resultPath?: string;
 }
 const ID = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$/;
 const fileOptions = { mode: 0o600 };
-export const hasWriteTools = (tools: string[]) => tools.some(t => ["bash", "edit", "write"].includes(t));
 
 function errno(error: unknown, code: string) { return (error as NodeJS.ErrnoException)?.code === code; }
 function read(path: string) {
   try { return readFileSync(path, "utf8"); }
   catch (error) { if (!errno(error, "ENOENT")) throw error; }
+}
+export const isHeld = (dir: string) => read(join(dir, "control")) === "held";
+export function claimControl(dir: string, intent: "held" | "stopping") {
+  const path = join(dir, "control");
+  try { writeFileSync(path, intent, { ...fileOptions, flag: "wx" }); return true; }
+  catch (error) { if (!errno(error, "EEXIST")) throw error; return read(path) === intent; }
 }
 function json(path: string) {
   const text = read(path);
@@ -142,13 +147,16 @@ function escalate(group: number, tracked: Proc[]) {
 
 function inspect(run: Run, includeAnswer = false): RunCheck {
   const { dir, metadata } = run;
-  let partial = false;
+  let partial = false, held = true;
   function result(state: State, detail: string, extra?: Pick<RunCheck, "exitCode" | "answer" | "truncated" | "resultPath">): RunCheck {
     const terminal = ["withdrawn", "succeeded", "failed", "interrupted"].includes(state);
-    if ((state === "failed" || state === "interrupted") && shellRisk(run)) detail += "; inspect possible detached bash processes manually";
-    return { id: metadata.id, metadata, state, detail, terminal, success: state === "succeeded", partial, ...extra };
+    if ((state === "failed" || state === "interrupted") && shellRisk(run)) detail += "; bash may have left background processes";
+    return { id: metadata.id, metadata, state, detail, terminal, success: state === "succeeded", partial, held, ...extra };
   }
   try {
+    // Older supervised children held only in memory. Treat them as held after reload.
+    held = metadata.transport === "hold" || (metadata.transport === "supervised" &&
+      (metadata.persistentHold !== true || isHeld(dir)));
     const status = read(join(dir, "status"))?.trim();
     partial = (statSync(join(dir, "answer.pending"), { throwIfNoEntry: false })?.size ?? 0) > 0;
     if (status !== undefined) {
@@ -183,11 +191,11 @@ function inspect(run: Run, includeAnswer = false): RunCheck {
 function shellRisk({ dir, metadata }: Run) {
   return metadata.tools.includes("bash") && !existsSync(join(dir, "no-task"));
 }
-function reservation(run: Run, check: RunCheck): string | undefined {
+function reservation(run: Run, check: RunCheck, reviewed = false): string | undefined {
   if (check.state === "withdrawn") return;
   if (!check.terminal || check.state === "interrupted") return `run is ${check.state}; exit not proven`;
-  if (!check.success && shellRisk(run)) return "failed bash run; inspect detached processes manually";
   if (!processesGone(run.dir)) return "wrapper or timeout process group is still live or unknown";
+  if (!reviewed && !check.success && shellRisk(run)) return `inspect detached processes before the owning session calls release with id ${check.id}`;
 }
 
 export class DelegateLifecycle {
@@ -213,16 +221,16 @@ export class DelegateLifecycle {
   }
 
   prepare(input: Input) {
-    const { sessionId, handoff, model, thinking, tools, budget, writable = false, transport = "managed",
+    const { sessionId, handoff, model, thinking, tools, budget, transport = "managed",
       resources = { skill: null, codemode: false, web: false } } = input;
     checkedId(sessionId);
     if (!/^\d+(?:\.\d+)?[smhd]?$/.test(budget) || !(parseFloat(budget) > 0)) throw new Error("Expected a positive deadline");
-    if (hasWriteTools(tools) && !writable) throw new Error("Writable tools require a grant");
+    const writable = tools.some(t => ["bash", "edit", "write"].includes(t));
     const repo = realpathSync(input.repo);
     if (!statSync(repo).isDirectory()) throw new Error("Expected a working directory");
     const worktree = writable ? worktreeFor(repo) : null;
     const id = randomUUID();
-    const metadata: Metadata = { version: 1, id, sessionId, createdAt: new Date().toISOString(), repo, worktree,
+    const metadata: Metadata = { version: 1, id, sessionId, persistentHold: true, createdAt: new Date().toISOString(), repo, worktree,
       writable, tools, model, thinking, budget, transport, resources };
     let dir = privateDir(this.root);
     for (const part of ["sessions", sessionId, "runs", id]) dir = privateDir(join(dir, part));
@@ -231,35 +239,30 @@ export class DelegateLifecycle {
       writeFileSync(join(dir, "handoff.md"), handoff.endsWith("\n") ? handoff : handoff + "\n", fileOptions);
       if (worktree) writeFileSync(join(dir, "writer-tree"), worktree + "\n", fileOptions);
       publish(join(dir, "metadata.json"), JSON.stringify(metadata));
-      if (worktree) this.updateClaim(metadata, "acquire");
+      if (worktree) this.withWriterClaim(worktree, (path, claim) => {
+        if (claim) {
+          const owner = this.load(claim.sessionId, claim.runId);
+          if (owner.metadata.worktree !== worktree) throw new Error("Invalid writer claim");
+          const reason = reservation(owner, inspect(owner));
+          if (reason) throw new Error(`Worktree already has a delegated writer (${claim.runId}): ${reason}`);
+        }
+        publish(path, JSON.stringify({ version: 1, worktree, runId: id, sessionId, createdAt: metadata.createdAt }));
+      });
     } catch (error) { rmSync(dir, { recursive: true, force: true }); throw error; }
     return { dir, metadata, id };
   }
 
-  private updateClaim(m: Metadata, action: "acquire" | "release") {
-    if (!m.worktree) return true;
-    const path = join(privateDir(join(this.root, "writers")), createHash("sha256").update(m.worktree).digest("hex"));
+  private withWriterClaim<T>(tree: string, fn: (path: string, claim?: { sessionId: string; runId: string }) => T): T {
+    const path = join(privateDir(join(this.root, "writers")), createHash("sha256").update(tree).digest("hex"));
     const guard = path + ".guard";
     // Never steal a guard on age alone: its owner may just be asleep.
     try { writeFileSync(guard, String(process.pid), { ...fileOptions, flag: "wx" }); }
     catch (error) { if (errno(error, "EEXIST")) throw new Error("Writer claim is busy"); throw error; }
     try {
       const claim = json(path);
-      if (claim !== undefined && (claim?.version !== 1 || claim.worktree !== m.worktree ||
+      if (claim !== undefined && (claim?.version !== 1 || claim.worktree !== tree ||
           typeof claim.sessionId !== "string" || typeof claim.runId !== "string")) throw new Error("Invalid writer claim");
-      if (action === "release") {
-        if (!claim) return true;
-        if (claim.runId !== m.id || claim.sessionId !== m.sessionId) return false;
-        unlinkSync(path);
-      } else {
-        if (claim) {
-          const owner = this.load(claim.sessionId, claim.runId);
-          if (owner.metadata.worktree !== m.worktree || reservation(owner, inspect(owner)))
-            throw new Error("Worktree already has a delegated writer");
-        }
-        publish(path, JSON.stringify({ version: 1, worktree: m.worktree, runId: m.id, sessionId: m.sessionId, createdAt: m.createdAt }));
-      }
-      return true;
+      return fn(path, claim);
     } finally { unlinkSync(guard); }
   }
 
@@ -283,16 +286,19 @@ export class DelegateLifecycle {
 
   async wait(session: string, id: string, { timeoutMs, signal }: { timeoutMs: number; signal?: AbortSignal }) {
     const run = this.load(session, id), start = Date.now();
-    let check = inspect(run, true);
-    while (!check.terminal && !signal?.aborted) {
+    while (!signal?.aborted && !existsSync(join(run.dir, "status"))) {
+      const claim = read(join(run.dir, "wrapper.pid"));
+      const wrapper = pid(claim);
+      if (claim?.trim() === "withdrawn" || (wrapper && gone(wrapper))) break;
       const remaining = start + timeoutMs - Date.now();
       if (remaining <= 0) break;
       try { await sleep(Math.min(100, remaining), undefined, { signal }); }
       catch (error) { if (!signal?.aborted) throw error; break; }
-      check = inspect(run, true);
     }
+    const check = inspect(run, true);
     const aborted = !check.terminal && !!signal?.aborted;
-    return { check, aborted, waitedMs: Date.now() - start, timedOut: !aborted && !check.terminal };
+    const waitedMs = Date.now() - start;
+    return { check, aborted, waitedMs, timedOut: !aborted && !check.terminal && waitedMs >= timeoutMs };
   }
 
   withdraw(session: string, id: string) {
@@ -304,29 +310,37 @@ export class DelegateLifecycle {
       catch (error) { if (!errno(error, "EEXIST")) throw error; state = inspect(run).state; }
     }
     if (state !== "withdrawn") return { state, withdrawn: false, writerReleased: false, reason: "Launch already claimed; not withdrawn" };
-    const release = this.release(run, inspect(run));
+    const release = this.release(run);
     return { state, withdrawn: true, writerReleased: release.released, reason: release.released ? "Withdrawn before launch" : release.reason };
   }
 
-  private release(run: Run, check: RunCheck) {
-    const { state } = check;
+  private release(run: Run, reviewed = false) {
+    const check = inspect(run), { state } = check;
+    if (reviewed && (state !== "failed" || !shellRisk(run)))
+      return { state, released: false, reason: "Only a failed bash writer can be released after inspection" };
     try {
-      const reason = run.metadata.writable && reservation(run, check);
-      if (reason) return { state, released: false, reason };
-      const released = this.updateClaim(run.metadata, "release");
-      return { state, released, reason: released ? "worktree claim released" : "worktree claim belongs to another run" };
+      const tree = run.metadata.worktree;
+      const reason = tree && this.withWriterClaim(tree, (path, claim) => {
+        if (!claim) return;
+        if (claim.runId !== run.metadata.id || claim.sessionId !== run.metadata.sessionId) return "worktree claim belongs to another run";
+        const held = reservation(run, check, reviewed);
+        if (held) return held;
+        unlinkSync(path);
+      });
+      return { state, released: !reason, reason: reason || "worktree claim released" };
     } catch { return { state, released: false, reason: "writer claim cannot be verified; retry" }; }
   }
 
-  releaseWriter(session: string, id: string) {
-    const run = this.load(session, id);
-    return this.release(run, inspect(run));
+  releaseWriter(session: string, id: string, reviewed = false) {
+    return this.release(this.load(session, id), reviewed);
   }
 
-  async cancel(session: string, id: string) {
+  async cancel(session: string, id: string, stopHeld = false) {
     const run = this.load(session, id), { dir } = run;
     const refused = (reason: string) => ({ signalled: false, reason, check: inspect(run, true) });
-    if (inspect(run).state !== "running") return refused("Run is not live");
+    const before = inspect(run);
+    if (before.state !== "running") return refused("Run is not live");
+    if (before.held && !stopHeld) return refused("Delegate is held; not stopped");
     const table = processes(), wrapper = table?.get(pid(read(join(dir, "wrapper.pid"))) ?? -1);
     const child = table?.get(pid(read(join(dir, "child.pid"))) ?? -1);
     if (!table || !wrapper || !owns(wrapper, dir) || !child || child.uid !== wrapper.uid ||
@@ -336,11 +350,13 @@ export class DelegateLifecycle {
       return refused("Not the configured GNU timeout");
     if (!hasArg(child, `--delegate-run ${dir}`)) return refused("Timeout lacks run-specific marker");
     const tracked = verifiedDescendants(table, child.pid);
+    if (run.metadata.transport === "supervised" && !stopHeld && !claimControl(dir, "stopping"))
+      return refused("Delegate is held; not stopped");
     // Use timeout's expiry path; a child trapping TERM and exiting 0 must not publish a partial answer.
     try { process.kill(child.pid, "SIGALRM"); } catch { return refused("Could not signal the verified timeout"); }
     async function settle(ms: number) {
       const deadline = Date.now() + ms;
-      while (Date.now() < deadline && !(inspect(run).terminal && processesGone(dir))) await sleep(100);
+      while (Date.now() < deadline && !processesGone(dir)) await sleep(100);
     }
     await settle(12_000);
     let detail = "";

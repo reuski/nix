@@ -56,7 +56,7 @@ else
     printf 'run.sh: supervised Pi needs a foreground terminal with job control\n' >&2
     not_started 2
   fi
-  PI_DELEGATE_MODE=$mode PI_DELEGATE_RUN=$run \
+  PI_DELEGATE_MODE=$mode PI_DELEGATE_RUN=$run PI_DELEGATE_BUDGET=$budget PI_DELEGATE_START=$(date +%s) \
     "$@" -e "@handback@" --session-dir "$run" "@$run/handoff.md" || rc=$?
 fi
 if [ "$rc" -eq 0 ]; then

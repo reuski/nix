@@ -25,6 +25,7 @@
         fileset = lib.fileset.unions [
           ./pi/delegate/index.ts
           ./pi/delegate/lifecycle.ts
+          ./pi/delegate/scripts/handback.ts
         ];
       };
       timeout = lib.getExe' pkgs.coreutils "timeout";
@@ -32,7 +33,7 @@
         inherit delegateSource timeout;
         runner = pkgs.replaceVars ./pi/delegate/scripts/run.sh {
           inherit timeout;
-          handback = ./pi/delegate/scripts/handback.ts;
+          handback = "${delegateSource}/scripts/handback.ts";
         };
       };
     in

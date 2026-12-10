@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionToolContext } from "@earendil-works/pi-coding-agent";
-import { DelegateLifecycle, hasWriteTools, type RunCheck } from "./lifecycle.ts";
+import { DelegateLifecycle, type RunCheck } from "./lifecycle.ts";
 
 const readTools = ["read", "grep", "find", "ls"];
 export const baseTools = [...readTools, "bash", "edit", "write"];
@@ -15,7 +15,7 @@ const presets = {
   worker: { model: "deepseek/deepseek-flash", thinking: "high", tools: baseTools },
 } as const;
 interface Params {
-  action: "start" | "check" | "cancel"; task?: string; id?: string; waitMs?: number;
+  action: "start" | "check" | "cancel" | "release"; task?: string; id?: string; waitMs?: number;
   preset?: keyof typeof presets; model?: string; thinking?: ExtensionToolContext["thinkingLevel"]; budget?: string; worktree?: string;
   tools?: string[]; resources?: { skill?: string; codemode?: boolean; web?: boolean };
   transport?: "auto" | "detached" | "supervised" | "hold"; rexSession?: string;
@@ -85,7 +85,7 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
   const agentDir = resolve(config.agentDir ?? process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent"));
   return {
     name: "delegate", label: "Delegate", promptSnippet: "Run a task in a fresh Pi context, optionally with another model.",
-    description: "Start a child with just a handoff, check a run (omit id to list), or cancel an owned run. Defaults to read-only work in the caller's directory.",
+    description: "Start a child with a handoff, check it (omit id to list), or cancel an owned run. Defaults to read-only in the caller's directory, in a background Rex tab when available. After inspecting detached processes, release an owned failed writer by id.",
     async execute(_call: string, p: Params, signal: AbortSignal | undefined, _update: unknown, ctx: ExtensionToolContext) {
       const owner = ctx.sessionManager.getSessionId();
       if (p.action === "check") {
@@ -102,21 +102,29 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
           + (check.truncated ? `\n[Truncated; full answer: ${check.resultPath}]` : "");
         return result("check", text, { run: runInfo(check), ...(release && { released: release.released }), ...(wait && { waitedMs: wait.waitedMs, timedOut: wait.timedOut, aborted: wait.aborted }) }, !["interrupted", "failed"].includes(check.state));
       }
+      if (p.action === "release") {
+        if (!p.id) throw new Error("Release needs the failed writer’s run id");
+        signal?.throwIfAborted();
+        const release = runs.releaseWriter(owner, p.id, true);
+        return result("release", release.reason, { released: release.released }, release.released);
+      }
       if (p.action === "cancel") {
         if (!p.id) throw new Error("Cancel needs a run id");
         const check = runs.check(owner, p.id);
         if (check.terminal) return result("cancel", `Run is ${check.state}; nothing to cancel.`, { cancelled: false, run: runInfo(check) });
-        if (check.metadata.transport !== "managed") {
-          if (!ctx.hasUI) throw new Error("Supervised cancellation needs a UI confirmation");
-          if (!await ctx.ui.confirm("Stop this supervised delegate?", `${p.id} may be under user control. Edits are not rolled back.`, { signal }))
-            return result("cancel", "Not cancelled.", { cancelled: false, run: runInfo(check) });
-        }
         signal?.throwIfAborted();
         if (check.state === "prepared") {
           const w = runs.withdraw(owner, p.id);
           return result("cancel", w.reason, { cancelled: w.withdrawn, released: w.writerReleased, run: runInfo(runs.check(owner, p.id)) }, w.withdrawn);
         }
-        const stop = await runs.cancel(owner, p.id);
+        if (check.state !== "running") return result("cancel", check.detail, { cancelled: false, run: runInfo(check) }, false);
+        if (check.held) {
+          if (!ctx.hasUI) throw new Error("This delegate is held. Use /handback in its terminal or confirm cancellation interactively.");
+          if (!await ctx.ui.confirm("Stop this held delegate?", `${p.id} is under user control. Edits are not rolled back.`, { signal }))
+            return result("cancel", "Not cancelled.", { cancelled: false, run: runInfo(check) });
+          signal?.throwIfAborted();
+        }
+        const stop = await runs.cancel(owner, p.id, check.held);
         return result("cancel", stop.reason, { cancelled: stop.signalled, run: runInfo(stop.check) }, stop.signalled);
       }
       beforeDispatch(signal);
@@ -128,7 +136,6 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
       const resource = resourceArgs(p, agentDir);
       const tools = [...new Set([...base, ...resource.tools])];
       for (const t of tools) if (!available.has(t)) throw new Error(`Tool ${t} is not available to the caller`);
-      const writable = hasWriteTools(tools);
       const model = p.model ?? preset?.model ?? (ctx.model && `${ctx.model.provider}/${ctx.model.id}`);
       const match = model?.match(/^([^/\s-][^/\s]*)\/(\S+)$/);
       const selected = match && ctx.modelRegistry.find(match[1], match[2]);
@@ -139,15 +146,10 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
       const target = await rexSession(p, config, signal);
       beforeDispatch(signal);
       const transport = p.transport === "hold" ? "hold" : p.transport === "supervised" || target ? "supervised" : "managed";
-      const scope = `Model: ${model} (${thinking})\nTools: ${tools.join(", ")}\nTransport: ${target ? "Rex / " : ""}${transport}\nDirectory: ${repo}\nWritable: ${writable ? "yes" : "no"}`;
-      if (writable || repo !== realpathSync(ctx.cwd)) {
-        if (!ctx.hasUI) throw new Error("This scope needs an interactive UI confirmation");
-        if (!await ctx.ui.confirm("Start delegated task?", `${scope}\n\n${p.task.slice(0, 500)}`, { signal })) return result("start", "Not started.", { started: false });
-      }
-      beforeDispatch(signal);
       const budget = p.budget ?? "300s";
       const handoff = (resource.resources.skill ? `Read the installed skill at ${resource.resources.skill} before starting.\n\n` : "") + p.task;
-      const handle = runs.prepare({ sessionId: owner, handoff, model: model!, thinking, tools, resources: resource.resources, writable, repo, budget, transport });
+      const handle = runs.prepare({ sessionId: owner, handoff, model: model!, thinking, tools, resources: resource.resources, repo, budget, transport });
+      const scope = `Model: ${model} (${thinking})\nTools: ${tools.join(", ")}\nTransport: ${target ? "Rex / " : ""}${transport}\nDirectory: ${repo}\nWritable: ${handle.metadata.writable ? "yes" : "no"}`;
       const args = [config.runner, ...(transport === "managed" ? [] : [transport === "hold" ? "--keep-open" : "--supervised"]),
         handle.dir, repo, model!, thinking, tools.join(","), budget, ...resource.args];
       const info = () => runInfo(runs.check(owner, handle.id));
@@ -156,7 +158,7 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
         const command = ["sh", ...args].map(shellQuote).join(" ");
         return result("start", `Prepared ${handle.id}; not started. Run in your terminal:\n${command}\n${scope}`, { started: false, run: { ...info(), started: false, command } });
       }
-      // Record dispatch before invoking anything. An absent PID is not evidence that Rex did not launch.
+      // A timed-out Rex request may already have launched the runner.
       writeFileSync(join(handle.dir, "dispatch"), target ? "rex\n" : "detached\n", { mode: 0o600 });
       let tab;
       if (target) {

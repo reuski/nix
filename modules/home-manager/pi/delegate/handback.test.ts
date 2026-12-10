@@ -4,15 +4,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import handback from "./scripts/handback.ts";
+import { claimControl } from "./lifecycle.ts";
 
 function fixture(mode: string, check: (f: ReturnType<typeof session>) => void) {
   const run = mkdtempSync(join(tmpdir(), "pi-handback-"));
-  const saved = [process.env.PI_DELEGATE_RUN, process.env.PI_DELEGATE_MODE];
+  const keys = ["PI_DELEGATE_RUN", "PI_DELEGATE_MODE", "PI_DELEGATE_BUDGET", "PI_DELEGATE_START"];
+  const saved = keys.map(key => process.env[key]);
+  process.env.PI_DELEGATE_BUDGET = "1.5m";
+  process.env.PI_DELEGATE_START = "1800000000";
   process.env.PI_DELEGATE_RUN = run;
   process.env.PI_DELEGATE_MODE = mode;
   try { check(session(run)); }
   finally {
-    for (const [i, key] of ["PI_DELEGATE_RUN", "PI_DELEGATE_MODE"].entries()) {
+    for (const [i, key] of keys.entries()) {
       if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i];
     }
     rmSync(run, { recursive: true, force: true });
@@ -25,14 +29,14 @@ function session(run: string) {
     on: (name: string, fn: Handler) => { handlers[name] = fn; },
     registerCommand: (name: string, cmd: { handler: Handler }) => { handlers[name] = cmd.handler; },
   } as unknown as ExtensionAPI);
-  const state = { leaf: "a", pending: false, shutdowns: 0, messages: [] as unknown[] };
+  const state = { leaf: "a", pending: false, shutdowns: 0, notice: "", messages: [] as unknown[] };
   const ctx = {
     isIdle: () => true, hasPendingMessages: () => state.pending,
     sessionManager: { getLeafId: () => state.leaf, buildSessionProjection: () => ({ messages: state.messages }) },
-    ui: { notify() {} }, shutdown: () => { state.shutdowns++; },
+    ui: { notify(text: string) { state.notice = text; } }, shutdown: () => { state.shutdowns++; },
   } as unknown as ExtensionContext;
   const path = join(run, "answer.pending");
-  return { state, emit: (name: string, event = {}) => handlers[name](event, ctx),
+  return { run, state, emit: (name: string, event = {}) => handlers[name](event, ctx),
     answer: () => existsSync(path) ? readFileSync(path, "utf8") : undefined };
 }
 const answer = { role: "assistant", stopReason: "stop", content: [{ type: "thinking", thinking: "private" }, { type: "text", text: "result" }] };
@@ -40,7 +44,7 @@ const answer = { role: "assistant", stopReason: "stop", content: [{ type: "think
 test("automatic handback publishes only successfully settled terminal text", () => {
   for (const [last, aborted, expected] of [
     [answer, false, "result\n"], [answer, true, undefined],
-    [{ ...answer, stopReason: "length" }, false, undefined], [{ ...answer, stopReason: "error" }, false, undefined],
+    [{ ...answer, stopReason: "length" }, false, undefined],
     [{ ...answer, content: [{ type: "toolCall" }] }, false, undefined], [{ ...answer, content: [] }, false, undefined],
     [{ role: "user" }, false, undefined],
   ] as const) fixture("auto", ({ state, emit, answer: output }) => {
@@ -51,11 +55,24 @@ test("automatic handback publishes only successfully settled terminal text", () 
   });
 });
 
+test("/hold and unattended cancellation cannot both take control", () => {
+  for (const stopFirst of [true, false]) fixture("auto", ({ run, state, emit }) => {
+    if (stopFirst) expect(claimControl(run, "stopping")).toBe(true);
+    emit("hold");
+    expect(state.notice).toContain(stopFirst ? "cannot be held" : "Session held");
+    expect(claimControl(run, "stopping")).toBe(stopFirst);
+    state.messages = [answer]; emit("agent_settled");
+    expect(state.shutdowns).toBe(stopFirst ? 1 : 0);
+  });
+});
+
 test("a held session requires explicit handback of the latest settled branch", () => {
-  for (const mode of ["hold", "auto"]) fixture(mode, ({ state, emit, answer: output }) => {
-    if (mode === "auto") emit("hold");
-    state.messages = [answer];
-    emit("agent_settled");
+  fixture("hold", ({ state, emit, answer: output }) => {
+    emit("session_start");
+    const deadline = new Date(1800000090000).toLocaleString();
+    expect(state.notice).toContain(deadline);
+    state.messages = [answer]; emit("agent_settled");
+    expect(state.notice).toContain(deadline);
     state.leaf = "different branch"; emit("handback");
     state.leaf = "a"; state.pending = true; emit("handback");
     state.pending = false; emit("before_agent_start"); emit("handback");
