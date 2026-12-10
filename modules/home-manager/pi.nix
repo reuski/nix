@@ -20,9 +20,20 @@
         inherit webSource;
         python = lib.getExe' webPython "python3";
       };
-      delegateRunner = pkgs.replaceVars ./pi/delegate/scripts/run.sh {
-        progress = ./pi/delegate/scripts/progress.ts;
-        timeout = lib.getExe' pkgs.coreutils "timeout";
+      delegateSource = lib.fileset.toSource {
+        root = ./pi/delegate;
+        fileset = lib.fileset.unions [
+          ./pi/delegate/index.ts
+          ./pi/delegate/lifecycle.ts
+        ];
+      };
+      timeout = lib.getExe' pkgs.coreutils "timeout";
+      delegateBootstrap = pkgs.replaceVars ./pi/delegate/bootstrap.ts {
+        inherit delegateSource timeout;
+        runner = pkgs.replaceVars ./pi/delegate/scripts/run.sh {
+          inherit timeout;
+          handback = ./pi/delegate/scripts/handback.ts;
+        };
       };
     in
     {
@@ -33,9 +44,7 @@
 
         home.file.".pi/agent/AGENTS.md".source = ./pi/rules.md;
 
-        home.file.".pi/agent/skills/delegate/SKILL.md".source = ./pi/delegate/SKILL.md;
-
-        home.file.".pi/agent/skills/delegate/scripts/run.sh".source = delegateRunner;
+        home.file.".pi/agent/extensions/delegate/index.ts".source = delegateBootstrap;
 
         home.file.".pi/agent/skills/prioritize/SKILL.md".source = ./pi/prioritize/SKILL.md;
 
