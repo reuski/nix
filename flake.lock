@@ -139,11 +139,11 @@
     "hevi-live": {
       "flake": false,
       "locked": {
-        "lastModified": 1796729361,
-        "narHash": "sha256-ZmKLTbGiKvf/fSlr2JH/5RqTU5geGZ0kdgSwYZ/YST0=",
+        "lastModified": 1796919995,
+        "narHash": "sha256-4ZgeSoVpoytr3rKOQePV6BkC/I3N0p4jdddB0Nml7xE=",
         "ref": "refs/heads/main",
-        "rev": "82950bf1de1f5fc8b4334d8b88f48a16edd6a152",
-        "revCount": 27,
+        "rev": "1bb860eb97971548c79aa7f4e44f75abb71be4d8",
+        "revCount": 28,
         "type": "git",
         "url": "ssh://git@github.com/reuski/hevi.live"
       },
