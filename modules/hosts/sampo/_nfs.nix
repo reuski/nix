@@ -1,6 +1,7 @@
 { lib, ... }:
 {
   systemd.services.NetworkManager-wait-online.enable = lib.mkForce true;
+  systemd.services.rpc-statd-notify.unitConfig.ConditionPathIsDirectory = "/var/lib/nfs/sm";
 
   fileSystems."/mnt/ukko" = {
     device = "192.168.1.11:/";

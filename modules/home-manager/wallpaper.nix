@@ -35,7 +35,7 @@
 
       config = {
         wallpaper.image = ./wallpapers/${config.wallpaper.primary}.png;
-        wallpaper.images = map (name: ./wallpapers/${name}.png) (
+        wallpaper.images = map (name: "${./wallpapers/${name}.png}") (
           if config.wallpaper.screens == [ ] then [ config.wallpaper.primary ] else config.wallpaper.screens
         );
 
