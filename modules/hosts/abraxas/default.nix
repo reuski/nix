@@ -26,6 +26,7 @@ in
           homeManager.dev
           homeManager.llama
           homeManager.rex
+          homeManager.sorvi
         ];
 
         home.packages = with pkgs; [
