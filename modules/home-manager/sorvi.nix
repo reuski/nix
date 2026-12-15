@@ -1,7 +1,7 @@
 { ... }:
 {
   flake.modules.homeManager.sorvi =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     let
       sorvi = pkgs.writeShellApplication {
         name = "sorvi";
@@ -19,5 +19,10 @@
     {
       home.packages = [ sorvi ];
       xdg.configFile."sorvi/AGENTS.md".source = ./pi/rules.md;
+      xdg.configFile."sorvi/settings.json".text = builtins.toJSON {
+        model = "deepseek/deepseek-flash";
+        llamaPort = config.llama.port;
+        searchUrl = "https://ukko.tail2fc4c2.ts.net:4444/api/search";
+      };
     };
 }
