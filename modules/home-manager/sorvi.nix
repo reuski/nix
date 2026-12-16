@@ -20,7 +20,7 @@
       home.packages = [ sorvi ];
       xdg.configFile."sorvi/AGENTS.md".source = ./pi/rules.md;
       xdg.configFile."sorvi/settings.json".text = builtins.toJSON {
-        model = "deepseek/deepseek-flash";
+        model = "openai/gpt-6.3-astra";
         llamaPort = config.llama.port;
         searchUrl = "https://ukko.tail2fc4c2.ts.net:4444/api/search";
       };
