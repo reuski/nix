@@ -55,9 +55,9 @@
     {
       proton-cachyos = mkProton rec {
         pname = "proton-cachyos";
-        version = "cachyos-11.0-20261203-slr";
+        version = "cachyos-11.0-20261204-slr";
         url = "https://github.com/CachyOS/proton-cachyos/releases/download/${version}/proton-${version}-x86_64_v3.tar.xz";
-        hash = "sha256-81GiyylbgexgKtoL9WND2oI8Sb2FYsloA2L3BY7okuI=";
+        hash = "sha256-h11fT9gq/J8KEnAHMJL9hIVeMry3tIl59uTrLK+4cuk=";
         upstreamName = "proton-${version}-x86_64_v3";
         displayName = "Proton CachyOS x86_64-v3";
         description = "CachyOS Proton build for the Steam Linux Runtime (x86-64-v3)";
