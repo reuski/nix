@@ -17,22 +17,6 @@
         "type": "github"
       }
     },
-    "comfyui-gguf": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794503127,
-        "narHash": "sha256-ZhPLST3VOOV2jj5OiacDziZncowY0bQYAAmjiYKfHbk=",
-        "owner": "leejet",
-        "repo": "ComfyUI-GGUF",
-        "rev": "ff8d48666758866bcc9e93b22e1e07cb636e084f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "leejet",
-        "repo": "ComfyUI-GGUF",
-        "type": "github"
-      }
-    },
     "darwin": {
       "inputs": {
         "nixpkgs": [
@@ -330,25 +314,8 @@
         "type": "github"
       }
     },
-    "rgthree-comfy": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1793333161,
-        "narHash": "sha256-yYX6Io28BNgzYB0Etit/HWu26XDR1akJ/nEsNmZYlPE=",
-        "owner": "rgthree",
-        "repo": "rgthree-comfy",
-        "rev": "bc48c6aaeca87bedbc14245d89f9bc6be37a630e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "rgthree",
-        "repo": "rgthree-comfy",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
-        "comfyui-gguf": "comfyui-gguf",
         "darwin": "darwin",
         "disko": "disko",
         "flake-parts": "flake-parts",
@@ -363,7 +330,6 @@
         "plasma-manager": "plasma-manager",
         "python-validity": "python-validity",
         "quadlet-nix": "quadlet-nix",
-        "rgthree-comfy": "rgthree-comfy",
         "skaldi": "skaldi",
         "sops-nix": "sops-nix"
       }
