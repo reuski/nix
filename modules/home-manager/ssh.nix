@@ -1,13 +1,14 @@
 { ... }:
 {
   flake.modules.homeManager.ssh =
-    { config, pkgs, ... }:
+    {
+      config,
+      osConfig,
+      pkgs,
+      ...
+    }:
     let
-      identityFile =
-        if pkgs.stdenv.hostPlatform.isLinux then
-          "/run/secrets/ssh/id_ed25519"
-        else
-          "${config.home.homeDirectory}/.config/sops-nix/secrets/ssh/id_ed25519";
+      secrets = (if pkgs.stdenv.hostPlatform.isDarwin then config else osConfig).sops.secrets;
     in
     {
       home.packages = [ pkgs.openssh ];
@@ -16,7 +17,7 @@
         enable = true;
         enableDefaultConfig = false;
         settings."*" = {
-          IdentityFile = identityFile;
+          IdentityFile = secrets."ssh/id_ed25519".path;
           IdentitiesOnly = true;
           AddKeysToAgent = "yes";
         };

@@ -4,6 +4,7 @@
     {
       config,
       lib,
+      osConfig,
       pkgs,
       ...
     }:
@@ -11,11 +12,7 @@
       gruvbox = config.profile.colors.gruvbox;
       fishHex = color: builtins.substring 1 6 color;
       isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-      sopsEnv =
-        if pkgs.stdenv.hostPlatform.isLinux then
-          "/run/secrets/env"
-        else
-          "${config.home.homeDirectory}/.config/sops-nix/secrets/env";
+      sopsEnv = (if isDarwin then config else osConfig).sops.secrets.env.path;
     in
     {
       programs.fish = {
