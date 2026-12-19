@@ -166,12 +166,12 @@
 
       web-wahuu-games = bunApp {
         pname = "wahuu-games";
-        version = "0-unstable-2026-11-28";
+        version = "0-unstable-2026-12-02";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "62dad9d5ca738a1993867e684cd6f78f4ab9b2f7";
-          hash = "sha256-sH16NMXGf5A8/8aMA5BQL52/DJqTNrsCwTgVyfgkpfM=";
+          rev = "366d69672f6d56967a8f768163cabb3368787b4f";
+          hash = "sha256-+lu6ueYo/BkZPt1lW0Qdo+SmDSTMr03fc5TRey7nPCg=";
         };
         depsHash = "sha256-maiVJYm5K8PesmT8q1IYvHUZYFQEdzwJfESvqMYLgNM=";
         installPhase = ''
