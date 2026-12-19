@@ -56,6 +56,9 @@
       User = config.web.user;
       Group = config.web.group;
       StateDirectory = "web/hevi-live";
+      WorkingDirectory = "/var/lib/web/hevi-live";
+      Environment = "HOME=/var/lib/web/hevi-live";
+      EnvironmentFile = "-${config.sops.templates."hevi-live-decision-env".path}";
       NoNewPrivileges = true;
       ProtectSystem = "strict";
       ProtectHome = true;
@@ -99,5 +102,10 @@
       mode = "0400";
       restartUnits = [ "web-juttu.service" ];
     };
+    "web/hevi-live/decision-api-key" = { };
   };
+
+  sops.templates."hevi-live-decision-env".content = "DECISION_API_KEY=${
+    config.sops.placeholder."web/hevi-live/decision-api-key"
+  }";
 }

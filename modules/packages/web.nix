@@ -12,8 +12,16 @@
         cacert
         fetchFromGitHub
         makeWrapper
+        playwright-driver
         stdenvNoCC
         ;
+
+      playwrightFirefox = playwright-driver.selectBrowsers {
+        withChromium = false;
+        withWebkit = false;
+        withFfmpeg = false;
+        withChromiumHeadlessShell = false;
+      };
 
       bunDeps =
         {
@@ -138,7 +146,7 @@
         pname = "juttu";
         version = "0-unstable-${builtins.substring 0 7 (inputs.juttu.rev or "unknown")}";
         src = inputs.juttu.outPath;
-        depsHash = "sha256-v6VkfrQOj37WjIyXnN1Zr4MeCfVR6uvsXv2NsuROsoU=";
+        depsHash = "sha256-VfyqyC2Tki9Vs5R7sa+Lq3nBkWMjAwv5XWuktNJkeaA=";
         buildCommand = "bun ./node_modules/vite/bin/vite.js build";
         installPhase = ''
           mkdir -p $out
@@ -153,25 +161,32 @@
         pname = "hevi-live";
         version = "0-unstable-${builtins.substring 0 7 (inputs.hevi-live.rev or "unknown")}";
         src = inputs.hevi-live.outPath;
-        depsHash = "sha256-FP1c3iMhEU+S5H6Hr6UH6HrfN9bQX9vhdS1C3kqmv7s=";
+        depsHash = "sha256-KB90DefR5J1VZF0OtvTE6XIqu/k48Q2cdmKMWyEIg+E=";
         installPhase = ''
           mkdir -p $out
           cp -r dist $out/dist
+          # playwright-core is external so Bun loads it at runtime. Supply the
+          # Nixpkgs driver rather than the npm copy: the module and its browser
+          # revisions must come from the same nixpkgs, or Playwright looks for a
+          # firefox-* directory the PLAYWRIGHT_BROWSERS_PATH link farm lacks.
+          mkdir -p $out/node_modules
+          ln -s ${playwright-driver} $out/node_modules/playwright-core
           makeWrapper ${lib.getExe bun} $out/bin/web-hevi-live \
             --add-flags "$out/dist/web.js"
           makeWrapper ${lib.getExe bun} $out/bin/sync-hevi-live \
+            --set PLAYWRIGHT_BROWSERS_PATH ${playwrightFirefox} \
             --add-flags "$out/dist/sync.js"
         '';
       };
 
       web-wahuu-games = bunApp {
         pname = "wahuu-games";
-        version = "0-unstable-2026-12-02";
+        version = "0-unstable-2026-12-04";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "366d69672f6d56967a8f768163cabb3368787b4f";
-          hash = "sha256-+lu6ueYo/BkZPt1lW0Qdo+SmDSTMr03fc5TRey7nPCg=";
+          rev = "b21147815c88ae5af5691784021e43066e472b53";
+          hash = "sha256-USFWG2lsgoytzzZpQ/JHYt3/JJIiPKF2+lzlpkttgXI=";
         };
         depsHash = "sha256-maiVJYm5K8PesmT8q1IYvHUZYFQEdzwJfESvqMYLgNM=";
         installPhase = ''
