@@ -4,7 +4,6 @@
     { ... }:
     {
       homebrew.casks = [
-        "ghostty"
         "zed"
         "helium-browser"
         "firefox@developer-edition"
