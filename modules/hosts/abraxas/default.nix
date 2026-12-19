@@ -3,7 +3,7 @@ let
   inherit (config.flake.modules) darwin homeManager;
 in
 {
-  configurations.darwin.abraxas.module =
+  configurations.darwin.abraxas =
     { config, pkgs, ... }:
     {
       imports = [
@@ -13,9 +13,8 @@ in
         ./_vanta.nix
       ];
 
-      networking.hostName = "abraxas";
-      networking.computerName = "abraxas";
-      networking.localHostName = "abraxas";
+      networking.computerName = config.networking.hostName;
+      networking.localHostName = config.networking.hostName;
 
       nixpkgs.hostPlatform = "aarch64-darwin";
 

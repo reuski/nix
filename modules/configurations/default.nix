@@ -5,77 +5,61 @@
   ...
 }:
 let
-  classes = {
-    nixos = {
-      build = inputs.nixpkgs.lib.nixosSystem;
-      hmModule = inputs.home-manager.nixosModules.home-manager;
-      extra = name: { networking.hostName = lib.mkDefault name; };
-    };
-    darwin = {
-      build = inputs.darwin.lib.darwinSystem;
-      hmModule = inputs.home-manager.darwinModules.home-manager;
-      extra = _name: { };
-    };
-  };
-
   mkConfigurations =
-    class: spec:
+    build: hmModule: hosts:
     lib.mapAttrs (
-      name: cfg:
-      spec.build {
+      name: host:
+      build {
         modules = [
-          spec.hmModule
+          hmModule
           {
+            networking.hostName = lib.mkDefault name;
             home-manager = {
               useGlobalPkgs = true;
               useUserPackages = true;
               backupFileExtension = "backup";
             };
           }
-          (spec.extra name)
-          cfg.module
+          host
         ];
       }
-    ) config.configurations.${class};
+    ) hosts;
 
   mkChecks =
     class:
     lib.foldlAttrs (
-      acc: name: _cfg:
+      checks: name: host:
       let
-        built = config.flake."${class}Configurations".${name};
-        inherit (built.config.nixpkgs.hostPlatform) system;
+        inherit (host.config.nixpkgs.hostPlatform) system;
       in
-      acc
+      checks
       // {
-        ${system} = (acc.${system} or { }) // {
-          "${class}-${name}" = built.config.system.build.toplevel;
+        ${system} = (checks.${system} or { }) // {
+          "${class}-${name}" = host.config.system.build.toplevel;
         };
       }
-    ) { } config.configurations.${class};
+    ) { };
 in
 {
-  options.configurations = lib.mapAttrs (
-    class: _:
+  options.configurations = lib.genAttrs [ "nixos" "darwin" ] (
+    class:
     lib.mkOption {
-      type = lib.types.lazyAttrsOf (
-        lib.types.submodule {
-          options.module = lib.mkOption {
-            type = lib.types.deferredModule;
-            default = { };
-            description = "${class} module for this configuration.";
-          };
-        }
-      );
+      type = lib.types.lazyAttrsOf lib.types.deferredModule;
       default = { };
-      description = "${class} system configurations.";
+      description = "${class} host modules.";
     }
-  ) classes;
+  );
 
   config.flake = {
-    nixosConfigurations = mkConfigurations "nixos" classes.nixos;
-    darwinConfigurations = mkConfigurations "darwin" classes.darwin;
+    nixosConfigurations =
+      mkConfigurations inputs.nixpkgs.lib.nixosSystem inputs.home-manager.nixosModules.home-manager
+        config.configurations.nixos;
+    darwinConfigurations =
+      mkConfigurations inputs.darwin.lib.darwinSystem inputs.home-manager.darwinModules.home-manager
+        config.configurations.darwin;
 
-    checks = lib.recursiveUpdate (mkChecks "nixos") (mkChecks "darwin");
+    checks = lib.recursiveUpdate (mkChecks "nixos" config.flake.nixosConfigurations) (
+      mkChecks "darwin" config.flake.darwinConfigurations
+    );
   };
 }

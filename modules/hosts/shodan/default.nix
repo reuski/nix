@@ -3,7 +3,7 @@ let
   inherit (config.flake.modules) nixos;
 in
 {
-  configurations.nixos.shodan.module =
+  configurations.nixos.shodan =
     { lib, ... }:
     {
       imports = [

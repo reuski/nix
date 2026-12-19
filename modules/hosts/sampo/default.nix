@@ -3,7 +3,7 @@ let
   inherit (config.flake.modules) homeManager nixos;
 in
 {
-  configurations.nixos.sampo.module =
+  configurations.nixos.sampo =
     {
       config,
       lib,
