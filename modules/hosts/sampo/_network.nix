@@ -1,4 +1,5 @@
 { lib, ... }:
 {
-  networking.wireless.iwd.enable = lib.mkForce false;
+  networking.networkmanager.unmanaged = [ "type:wifi" ];
+  networking.wireless.enable = lib.mkForce false;
 }

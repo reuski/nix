@@ -18,6 +18,8 @@ in
         nixos.workstation
       ];
 
+      networking.networkmanager.wifi.backend = "iwd";
+
       home-manager.users.${config.profile.username} = {
         imports = [ homeManager.laptop ];
         profile = config.profile;
