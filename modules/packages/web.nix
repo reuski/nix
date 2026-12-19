@@ -161,7 +161,7 @@
         pname = "hevi-live";
         version = "0-unstable-${builtins.substring 0 7 (inputs.hevi-live.rev or "unknown")}";
         src = inputs.hevi-live.outPath;
-        depsHash = "sha256-KB90DefR5J1VZF0OtvTE6XIqu/k48Q2cdmKMWyEIg+E=";
+        depsHash = "sha256-k+iuOY61yivArq1qaGWHHSAwwFhr+sdQ9t8OzKgbrXk=";
         installPhase = ''
           mkdir -p $out
           cp -r dist $out/dist
@@ -181,14 +181,14 @@
 
       web-wahuu-games = bunApp {
         pname = "wahuu-games";
-        version = "0-unstable-2026-12-04";
+        version = "0-unstable-2026-12-19";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "b21147815c88ae5af5691784021e43066e472b53";
-          hash = "sha256-USFWG2lsgoytzzZpQ/JHYt3/JJIiPKF2+lzlpkttgXI=";
+          rev = "1bdf7eff0298432800c6410310fbe5eb62368d14";
+          hash = "sha256-y7Zu2T4MJV4mkbC0M+tYb+TmppHUqGnhqMhQ0PwFQe4=";
         };
-        depsHash = "sha256-maiVJYm5K8PesmT8q1IYvHUZYFQEdzwJfESvqMYLgNM=";
+        depsHash = "sha256-lzgepccrjpQxSy0YYs4YX5V4XeEnHHSO8PFeTeKZA/w=";
         installPhase = ''
           mkdir -p $out/bin
           cp -r src dist index.html $out/
