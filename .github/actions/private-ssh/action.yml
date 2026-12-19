@@ -1,0 +1,48 @@
+name: private-ssh
+description: Configure read-only SSH deploy keys for private flake inputs.
+
+inputs:
+  juttu-key:
+    description: Private deploy key for reuski/juttu.
+    required: true
+  hevi-key:
+    description: Private deploy key for reuski/hevi.live.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Configure SSH for private flake inputs
+      shell: bash
+      env:
+        JUTTU_DEPLOY_KEY: ${{ inputs.juttu-key }}
+        HEVI_LIVE_DEPLOY_KEY: ${{ inputs.hevi-key }}
+      run: |
+        umask 077
+        mkdir -p ~/.ssh && chmod 700 ~/.ssh
+        configure_repo() {
+          local repo=$1 name=$2
+          local host="github-$repo" file="$HOME/.ssh/github-$repo"
+          if [ -z "${!name}" ]; then
+            echo "$name is empty; configure the read-only deploy key" >&2
+            exit 1
+          fi
+          printf '%s\n' "${!name}" | tr -d '\r' > "$file"
+          chmod 600 "$file"
+          if ! ssh-keygen -y -P '' -f "$file" >/dev/null; then
+            echo "$name is not a valid unencrypted SSH private key" >&2
+            exit 1
+          fi
+          git config --global url."ssh://git@$host/reuski/$repo".insteadOf "ssh://git@github.com/reuski/$repo"
+        }
+        configure_repo juttu JUTTU_DEPLOY_KEY
+        configure_repo hevi.live HEVI_LIVE_DEPLOY_KEY
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+        cat >> ~/.ssh/config <<'EOF'
+        Host github-juttu github-hevi.live
+          HostName github.com
+          BatchMode yes
+          StrictHostKeyChecking yes
+          IdentitiesOnly yes
+          IdentityFile ~/.ssh/%n
+        EOF

@@ -1,0 +1,95 @@
+name: update
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      NIX_CONFIG: warn-dirty = false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - uses: ./.github/actions/private-ssh
+        with:
+          juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
+          hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
+
+      - name: Update inputs
+        run: |
+          # Keep update tooling on the working base revision.
+          nixpkgs_rev="$(jq -er '.nodes.root.inputs.nixpkgs as $n | .nodes[$n].locked.rev' flake.lock)"
+          echo "UPDATE_NIXPKGS=github:NixOS/nixpkgs/$nixpkgs_rev" >> "$GITHUB_ENV"
+          nix flake update
+        timeout-minutes: 8
+
+      - name: Update custom packages and web dependency hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          nix-update() {
+            nix run "$UPDATE_NIXPKGS#nix-update" -- "$@"
+          }
+          bump() {
+            nix-update --flake --version="$1" --url "$2" --override-filename "$3" "$4"
+          }
+          bump stable https://github.com/imputnet/helium-linux modules/packages/helium.nix helium-browser
+          proton_cachyos_version="$(gh api repos/CachyOS/proton-cachyos/releases/latest | jq -er '.tag_name | select(type == "string" and length > 0)')"
+          bump "$proton_cachyos_version" https://github.com/CachyOS/proton-cachyos modules/packages/proton.nix proton-cachyos
+          bump branch https://github.com/reuski/reuski.dev modules/packages/web.nix web-reuski-dev
+          bump branch https://github.com/reuski/beebud modules/packages/web.nix web-beebud
+          bump branch https://github.com/reuski/wahuu.games modules/packages/web.nix web-wahuu-games
+          # These sources update via flake.lock; refresh their npmDeps hashes too.
+          nix-update --flake --version=skip --override-filename modules/packages/web.nix web-juttu
+          nix-update --flake --version=skip --override-filename modules/packages/web.nix web-hevi-live
+        timeout-minutes: 40
+
+      - name: Format
+        run: nix run "$UPDATE_NIXPKGS#nixfmt-tree" -- .
+        timeout-minutes: 5
+
+      - id: pr
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          commit-message: "chore: update flake inputs"
+          title: "chore: update flake inputs"
+          body: |
+            Automated flake input refresh, package bumps, and web dependency hashes.
+
+            Update run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Repository checks, all-system evaluation, and NixOS and Darwin builds
+            run as required PR checks before this update can merge.
+          base: ${{ github.event.repository.default_branch }}
+          branch: chore/update-flake
+          delete-branch: true
+          add-paths: |
+            flake.lock
+            modules/packages/
+          token: ${{ secrets.AUTOMATION_TOKEN }}
+
+      - if: steps.pr.outputs.pull-request-number != ''
+        uses: ./.github/actions/automerge
+        with:
+          pr: ${{ steps.pr.outputs.pull-request-number }}
+          token: ${{ secrets.AUTOMATION_TOKEN }}
