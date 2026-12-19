@@ -1,0 +1,63 @@
+{
+  lib,
+  modulesPath,
+  pkgs,
+  ...
+}:
+{
+  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
+
+  boot.initrd.availableKernelModules = [
+    "xhci_pci"
+    "ahci"
+    "nvme"
+    "usb_storage"
+    "sd_mod"
+  ];
+  boot.initrd.kernelModules = [ ];
+  boot.kernelModules = [
+    "kvm-intel"
+    "i915"
+  ];
+  boot.extraModulePackages = [ ];
+  boot.kernelParams = [ "i915.enable_guc=3" ];
+  boot.tmp = {
+    useTmpfs = true;
+    tmpfsSize = "50%";
+  };
+
+  hardware = {
+    cpu.intel.updateMicrocode = lib.mkDefault true;
+    enableRedistributableFirmware = lib.mkDefault true;
+    graphics = {
+      enable = true;
+      extraPackages = with pkgs; [
+        intel-compute-runtime
+        intel-media-driver
+      ];
+    };
+    bluetooth.enable = false;
+  };
+
+  systemd.network.networks."20-wifi" = {
+    matchConfig.Name = "wl*";
+    networkConfig = {
+      DHCP = "yes";
+      IPv6AcceptRA = true;
+      LinkLocalAddressing = "ipv6";
+    };
+    dhcpV4Config.RouteMetric = 600;
+    ipv6AcceptRAConfig.RouteMetric = 600;
+    linkConfig.RequiredForOnline = false;
+  };
+
+  environment.sessionVariables.LIBVA_DRIVER_NAME = "iHD";
+  environment.systemPackages = with pkgs; [
+    intel-gpu-tools
+    libva-utils
+    pciutils
+    usbutils
+  ];
+
+  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+}
