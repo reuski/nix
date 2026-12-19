@@ -4,7 +4,12 @@ let
 in
 {
   configurations.nixos.sampo.module =
-    { config, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       imports = [
         inputs.disko.nixosModules.disko
@@ -18,14 +23,22 @@ in
         ./_gaming.nix
         ./_audio.nix
         ./_desktop.nix
-        (import ./_comfyui.nix { inherit inputs; })
       ];
+
+      nix.settings = {
+        substituters = lib.mkAfter [ "https://cache.nixos-cuda.org" ];
+        trusted-public-keys = lib.mkAfter [
+          "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+        ];
+      };
 
       home-manager.users.${config.profile.username} = {
         imports = [
           homeManager.dev
           homeManager.llama
         ];
+
+        home.packages = [ pkgs.stable-diffusion-cpp-vulkan ];
 
         llama = {
           build.cudaArchitectures = "86";
