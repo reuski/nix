@@ -1,23 +1,18 @@
 { config, ... }:
 let
-  inherit (config.flake.modules) generic nixos;
+  inherit (config.flake.modules) nixos;
 in
 {
-  flake.modules.nixos.server = {
+  flake.modules.nixos.server = { config, ... }: {
+    sops.defaultSopsFile = ../../secrets + "/${config.networking.hostName}.yaml";
+
     imports = [
-      generic.profile
-      nixos.nixpkgs
-      nixos.core
+      nixos.base
       nixos.headless
       nixos.networkd
       nixos.ssh
       nixos.hardening
-      nixos.locale
-      nixos.secrets
       nixos.vim
-      nixos.nix
-      nixos.gc
-      nixos.tailscale
     ];
   };
 }

@@ -1,8 +1,21 @@
 { config, ... }:
 let
-  inherit (config.flake.modules) generic homeManager;
+  inherit (config.flake.modules) generic homeManager nixos;
 in
 {
+  flake.modules.nixos.base = {
+    imports = [
+      generic.profile
+      nixos.nixpkgs
+      nixos.core
+      nixos.secrets
+      nixos.locale
+      nixos.nix
+      nixos.gc
+      nixos.tailscale
+    ];
+  };
+
   flake.modules.homeManager.base =
     { config, ... }:
     {
