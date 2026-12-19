@@ -7,8 +7,28 @@
   services.pipewire = {
     wireplumber.extraConfig."50-bluez-disabled"."wireplumber.profiles".main."hardware.bluetooth" =
       "disabled";
-    wireplumber.extraConfig."50-ur22c-default" = {
+    wireplumber.extraConfig."50-audio-routing" = {
+      "device.profile.priority.rules" = [
+        {
+          matches = [ { "device.name" = "alsa_card.pci-0000_01_00.1"; } ];
+          actions.update-props.priorities = [
+            "output:hdmi-stereo-extra1"
+            "off"
+          ];
+        }
+      ];
       "monitor.alsa.rules" = [
+        {
+          matches = [ { "node.nick" = "LG TV"; } ];
+          actions.update-props."priority.session" = 1600;
+        }
+        {
+          matches = [
+            { "node.nick" = "Q27G3XMN"; }
+            { "node.nick" = "LG ULTRAGEAR+"; }
+          ];
+          actions.update-props."node.disabled" = true;
+        }
         {
           matches = [
             { "node.name" = "~alsa_output\.usb-Yamaha_Corporation_Steinberg_UR22C.*"; }
