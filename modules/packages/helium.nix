@@ -21,6 +21,7 @@
         freetype,
         gdk-pixbuf,
         glib,
+        gsettings-desktop-schemas,
         gtk3,
         libdrm,
         libglvnd,
@@ -48,11 +49,11 @@
 
       stdenvNoCC.mkDerivation (finalAttrs: {
         pname = "helium-browser";
-        version = "0.22.5.1";
+        version = "0.23.4.1";
 
         src = fetchurl {
           url = "https://github.com/imputnet/helium-linux/releases/download/${finalAttrs.version}/helium-${finalAttrs.version}-x86_64_linux.tar.xz";
-          hash = "sha256-LVuh4DxNoGHemt8rcUuWerVbewF7N82TCA/bl8ADiIY=";
+          hash = "sha256-Bez6BMWjKXBGFWr8y3LDli0hCPpG2VZjmeA6dj0/0/o=";
         };
 
         sourceRoot = "helium-${finalAttrs.version}-x86_64_linux";
@@ -110,8 +111,6 @@
           wayland
         ];
 
-        dontWrapGApps = true;
-
         installPhase = ''
           runHook preInstall
 
@@ -120,15 +119,14 @@
 
           install -Dm644 helium.desktop $out/share/applications/helium-browser.desktop
           substituteInPlace $out/share/applications/helium-browser.desktop \
-            --replace-quiet 'Exec=helium %U' "Exec=$out/bin/helium-browser %U" \
-            --replace-quiet 'Exec=helium --incognito' "Exec=$out/bin/helium-browser --incognito" \
-            --replace-quiet 'Exec=helium' "Exec=$out/bin/helium-browser"
+            --replace-fail 'Exec=helium' "Exec=$out/bin/helium-browser"
 
           install -Dm644 product_logo_256.png \
             $out/share/icons/hicolor/256x256/apps/helium.png
 
           makeWrapper $out/opt/helium/helium $out/bin/helium-browser \
             --prefix LD_LIBRARY_PATH : "${lib.getLib libglvnd}/lib:$out/opt/helium:${addDriverRunpath.driverLink}/lib" \
+            --prefix XDG_DATA_DIRS : "${gsettings-desktop-schemas}/share/gsettings-schemas/${gsettings-desktop-schemas.name}" \
             --suffix VK_ADD_DRIVER_FILES : "${addDriverRunpath.driverLink}/share/vulkan/icd.d" \
             --add-flags "--ozone-platform=wayland" \
             --add-flags "--enable-features=WaylandWindowDecorations" \

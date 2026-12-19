@@ -1,68 +1,23 @@
-{ ... }:
 {
-  flake.overlays.proton =
-    final: _prev:
-    let
-      mkProton =
-        {
-          pname,
-          version,
-          url,
-          hash,
-          upstreamName,
-          displayName,
-          description,
-          homepage,
-          license,
-        }:
-        final.stdenvNoCC.mkDerivation {
-          inherit pname version;
+  flake.overlays.proton = final: _prev: {
+    proton-cachyos = final.mkProtonBinDerivation (finalAttrs: {
+      pname = "proton-cachyos";
+      version = "cachyos-11.0-20261204-slr";
+      steamDisplayName = "Proton CachyOS x86_64-v3";
 
-          src = final.fetchurl {
-            inherit url hash;
-            name = "${version}.tar.xz";
-          };
-
-          outputs = [
-            "out"
-            "steamcompattool"
-          ];
-
-          installPhase = ''
-            runHook preInstall
-
-            mkdir -p "$steamcompattool"
-            cp -a . "$steamcompattool/"
-
-            substituteInPlace "$steamcompattool/compatibilitytool.vdf" \
-              --replace-fail '"${upstreamName}" // Internal name' '"${displayName}" // Internal name' \
-              --replace-fail '"display_name" "${upstreamName}"' '"display_name" "${displayName}"'
-
-            echo "Use the steamcompattool output via programs.steam.extraCompatPackages." > "$out"
-
-            runHook postInstall
-          '';
-
-          dontFixup = true;
-
-          meta = {
-            inherit description homepage license;
-            platforms = [ "x86_64-linux" ];
-            sourceProvenance = [ final.lib.sourceTypes.binaryNativeCode ];
-          };
+      variants.x86_64-linux = {
+        toolName = "proton-${finalAttrs.version}-x86_64_v3";
+        src = final.fetchzip {
+          url = "https://github.com/CachyOS/proton-cachyos/releases/download/${finalAttrs.version}/${finalAttrs.toolName}.tar.xz";
+          hash = "sha256-xmBPlvACMk1KS+REzPStORjRsPl7E+BKz7dWAZDRnSI=";
         };
-    in
-    {
-      proton-cachyos = mkProton rec {
-        pname = "proton-cachyos";
-        version = "cachyos-11.0-20261015-slr";
-        url = "https://github.com/CachyOS/proton-cachyos/releases/download/${version}/proton-${version}-x86_64_v3.tar.xz";
-        hash = "sha256-TxJb19LHJNx9LQVTykLxjGcCKmAG6GKf5/eNFgqevfs=";
-        upstreamName = "proton-${version}-x86_64_v3";
-        displayName = "Proton CachyOS x86_64-v3";
+      };
+
+      meta = {
         description = "CachyOS Proton build for the Steam Linux Runtime (x86-64-v3)";
         homepage = "https://github.com/CachyOS/proton-cachyos";
         license = final.lib.licenses.bsd3;
       };
-    };
+    });
+  };
 }
