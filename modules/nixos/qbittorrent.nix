@@ -64,6 +64,7 @@
           region_data=$(printf '%s' "$regions" | jq -er --arg region "$region" '.regions[] | select(.id == $region) | select(.port_forward == true)')
           server_ip=$(printf '%s' "$region_data" | jq -er '.servers.wg[0].ip')
           server_host=$(printf '%s' "$region_data" | jq -er '.servers.wg[0].cn')
+          server_hostname=$(printf '%s' "$region_data" | jq -er '.dns')
 
           private_key=$(wg genkey)
           public_key=$(printf '%s' "$private_key" | wg pubkey)
@@ -91,7 +92,8 @@
           Endpoint = $server_ip:$(printf '%s' "$wireguard_response" | jq -er .server_port)
           EOF
 
-          printf 'SERVER_NAMES=%s\n' "''${server_host%%.*}" >"$env_tmp"
+          printf 'SERVER_NAMES=%s\nSERVER_HOSTNAMES=%s\n' \
+            "''${server_host%%.*}" "$server_hostname" >"$env_tmp"
           mv "$config_tmp" "$runtime/wireguard/wg0.conf"
           mv "$env_tmp" "$runtime/pia-wireguard.env"
         '';
@@ -121,7 +123,10 @@
 
       config = mkIf cfg.enable {
         virtualisation.quadlet = {
-          pods.vpn.podConfig.publishPorts = [ "127.0.0.1:${port}:${port}" ];
+          pods.vpn.podConfig = {
+            exitPolicy = "continue";
+            publishPorts = [ "127.0.0.1:${port}:${port}" ];
+          };
 
           containers.gluetun = {
             containerConfig = {
