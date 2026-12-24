@@ -1,6 +1,7 @@
 { config, lib, ... }:
 {
   homebrew.casks = [
+    "handy"
     "rex-app"
     "signal"
   ];
