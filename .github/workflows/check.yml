@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -27,13 +27,20 @@ jobs:
   evaluate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      hosts: ${{ steps.scope.outputs.hosts }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: scope
+        env:
+          HOSTS: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+        run: echo "hosts=$HOSTS" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
       - uses: ./.github/actions/private-ssh
+        if: steps.scope.outputs.hosts == 'true'
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
@@ -44,11 +51,18 @@ jobs:
       - name: Verify private host imports
         run: python3 .github/scripts/check-private-imports.py
 
+      - name: Format
+        run: |
+          rev=$(jq -er '.nodes.root.inputs.nixpkgs as $n | .nodes[$n].locked.rev' flake.lock)
+          nix run "github:NixOS/nixpkgs/$rev#nixfmt-tree" -- --ci
+
       - name: Evaluate checks
-        run: nix flake check --no-build --all-systems
+        if: steps.scope.outputs.hosts == 'true'
+        run: nix flake check --no-update-lock-file --no-build --all-systems
 
   nixos:
     needs: evaluate
+    if: needs.evaluate.outputs.hosts == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -60,18 +74,16 @@ jobs:
           - shodan
           - ukko
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
       - name: Configure cachix
-        if: ${{ env.CACHIX_AUTH_TOKEN != '' }}
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        if: github.event_name == 'push'
+        uses: cachix/cachix-action@v18
         with:
-          name: reuski # cachix cache name (app.cachix.org)
+          name: reuski
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipAddingSubstituter: true
 
@@ -81,17 +93,15 @@ jobs:
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
 
       - name: Build ${{ matrix.host }}
-        run: /usr/bin/time -v nix build --no-link ".#checks.x86_64-linux.nixos-${{ matrix.host }}" --print-build-logs
-
-      - name: Size ${{ matrix.host }}
-        run: nix path-info --closure-size --human-readable ".#checks.x86_64-linux.nixos-${{ matrix.host }}"
+        run: nix build --no-update-lock-file --no-link ".#checks.x86_64-linux.nixos-${{ matrix.host }}" --print-build-logs
 
   darwin:
     needs: evaluate
+    if: needs.evaluate.outputs.hosts == 'true'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
@@ -102,37 +112,34 @@ jobs:
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
 
       - name: Configure cachix
-        if: ${{ env.CACHIX_AUTH_TOKEN != '' }}
-        uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
-        env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        if: github.event_name == 'push'
+        uses: cachix/cachix-action@v18
         with:
-          name: reuski # cachix cache name (app.cachix.org)
+          name: reuski
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipAddingSubstituter: true
 
       - name: Build abraxas
-        run: /usr/bin/time -l nix build --no-link ".#checks.aarch64-darwin.darwin-abraxas" --print-build-logs
+        run: nix build --no-update-lock-file --no-link ".#checks.aarch64-darwin.darwin-abraxas" --print-build-logs
 
-      - name: Size abraxas
-        run: nix path-info --closure-size --human-readable ".#checks.aarch64-darwin.darwin-abraxas"
-
-  dependabot-automerge:
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.base.ref == github.event.repository.default_branch
+  ci-gate:
+    if: always()
+    needs: [evaluate, nixos, darwin]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
-      - name: Enable squash auto-merge
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge "$PR" --auto --squash --match-head-commit "$HEAD_SHA"
+      - env:
+          EVALUATE: ${{ needs.evaluate.result }}
+          HOSTS: ${{ needs.evaluate.outputs.hosts }}
+          NIXOS: ${{ needs.nixos.result }}
+          DARWIN: ${{ needs.darwin.result }}
+        run: |
+          test "$EVALUATE" = success
+          if [[ "$HOSTS" == true ]]; then
+            test "$NIXOS" = success
+            test "$DARWIN" = success
+          else
+            test "$HOSTS" = false
+            test "$NIXOS" = skipped
+            test "$DARWIN" = skipped
+          fi

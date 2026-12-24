@@ -1,32 +1,24 @@
-name: update
+name: Update dependencies
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: "17 6 * * *"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
   update:
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 100
-    env:
-      NIX_CONFIG: warn-dirty = false
+    timeout-minutes: 65
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: ./.github/actions/setup
 
@@ -37,13 +29,13 @@ jobs:
 
       - name: Update inputs
         run: |
-          # Keep update tooling on the working base revision.
           nixpkgs_rev="$(jq -er '.nodes.root.inputs.nixpkgs as $n | .nodes[$n].locked.rev' flake.lock)"
           echo "UPDATE_NIXPKGS=github:NixOS/nixpkgs/$nixpkgs_rev" >> "$GITHUB_ENV"
           nix flake update
         timeout-minutes: 8
 
       - name: Update custom packages and web dependency hashes
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -59,7 +51,6 @@ jobs:
           bump branch https://github.com/reuski/reuski.dev modules/packages/web.nix web-reuski-dev
           bump branch https://github.com/reuski/beebud modules/packages/web.nix web-beebud
           bump branch https://github.com/reuski/wahuu.games modules/packages/web.nix web-wahuu-games
-          # These sources update via flake.lock; refresh their npmDeps hashes too.
           nix-update --flake --version=skip --override-filename modules/packages/web.nix web-juttu
           nix-update --flake --version=skip --override-filename modules/packages/web.nix web-hevi-live
         timeout-minutes: 40
@@ -69,27 +60,29 @@ jobs:
         timeout-minutes: 5
 
       - id: pr
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
         with:
-          commit-message: "chore: update flake inputs"
-          title: "chore: update flake inputs"
-          body: |
-            Automated flake input refresh, package bumps, and web dependency hashes.
-
-            Update run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-            Repository checks, all-system evaluation, and NixOS and Darwin builds
-            run as required PR checks before this update can merge.
-          base: ${{ github.event.repository.default_branch }}
+          token: ${{ secrets.AUTOMATION_TOKEN }}
           branch: chore/update-flake
           delete-branch: true
+          title: "chore: update dependencies"
+          commit-message: "chore: update dependencies"
           add-paths: |
             flake.lock
-            modules/packages/
-          token: ${{ secrets.AUTOMATION_TOKEN }}
-
-      - if: steps.pr.outputs.pull-request-number != ''
-        uses: ./.github/actions/automerge
-        with:
-          pr: ${{ steps.pr.outputs.pull-request-number }}
-          token: ${{ secrets.AUTOMATION_TOKEN }}
+            modules/packages/helium.nix
+            modules/packages/proton.nix
+            modules/packages/web.nix
+      - if: vars.AUTO_MERGE_DEPENDENCIES == 'true' && steps.pr.outputs.pull-request-operation == 'created'
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+          HEAD_SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+          QUERY: |
+            mutation($id: ID!, $head: GitObjectID!) {
+              enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $head, mergeMethod: SQUASH}) {
+                clientMutationId
+              }
+            }
+        run: |
+          id=$(gh pr view "$PR" --json id --jq .id)
+          gh api graphql -f id="$id" -f head="$HEAD_SHA" -f query="$QUERY"
