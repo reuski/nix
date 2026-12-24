@@ -1,13 +1,13 @@
-import { afterAll, expect, test } from "bun:test";
+import { launch, timeoutBin } from "./fixtures.ts";
+import { afterAll, expect, test } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = mkdtempSync(join(tmpdir(), "pi-delegate-"));
-const timeout = Bun.which("timeout")!;
 const runner = join(root, "run.sh");
-writeFileSync(runner, readFileSync(join(import.meta.dir, "scripts/run.sh"), "utf8")
-  .replaceAll("@timeout@", timeout).replaceAll("@handback@", join(import.meta.dir, "scripts/handback.ts")));
+writeFileSync(runner, readFileSync(join(import.meta.dirname, "scripts/run.sh"), "utf8")
+  .replaceAll("@timeout@", timeoutBin).replaceAll("@handback@", join(import.meta.dirname, "scripts/handback.ts")));
 writeFileSync(join(root, "pi"), `#!/bin/sh
 case " $* " in *" --list-models "*) printf '%s\\n' 'fixture model' 'provider model'; exit 0;; esac
 if [ -n "$PI_ARGS" ]; then printf '%s\\n' "$@" > "$PI_ARGS"; fi
@@ -28,9 +28,9 @@ function prepare(task = "result") {
   return dir;
 }
 function start(dir: string, { flags = [] as string[], tty = false, rc = "0", model = "fixture/model", args = [] as string[], env = {} as Record<string, string> } = {}) {
-  return Bun.spawn(["/bin/sh", runner, ...flags, dir, root, model, "off", "read", "3s", ...args], {
+  return launch(["/bin/sh", runner, ...flags, dir, root, model, "off", "read", "3s", ...args], {
     env: { PATH: `${root}:${process.env.PATH}`, RC: rc, ...env },
-    ...(tty ? { terminal: { data() {} } } : { stdin: "ignore" as const, stdout: "ignore" as const, stderr: "ignore" as const }),
+    tty,
   });
 }
 const read = (dir: string, name: string) => existsSync(join(dir, name)) ? readFileSync(join(dir, name), "utf8") : undefined;
@@ -73,8 +73,8 @@ test("supervision requires a real terminal and its child can read the keyboard",
   const supervised = prepare();
   const child = start(supervised, { flags, tty: true });
   try {
-    child.terminal!.write("steered\n");
+    child.stdin.write("steered\n");
     expect(await child.exited).toBe(0);
     expect(read(supervised, "answer.md")).toBe("steered");
-  } finally { child.terminal!.close(); }
+  } finally { child.stdin.end(); }
 });

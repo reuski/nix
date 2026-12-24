@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
@@ -105,7 +105,7 @@ test("aligned metadata includes whole-session cost and honest context usage", ()
   ];
   for (const [cwd, label] of paths) {
     h.state.cwd = cwd;
-    expect(view.text()).toStartWith(`${label} │`);
+    expect(view.text().startsWith(`${label} │`)).toBe(true);
   }
   h.state.cwd = join(home, "projects", "nix");
   expect(view.text()).toMatch(/^nix │ ⎇ main │ gpt-5 medium {2,}\$0\.000 │ ctx \[▮{4}▯{12}\] 50k\/200k 25%$/);
@@ -128,7 +128,7 @@ test("aligned metadata includes whole-session cost and honest context usage", ()
     [250_000, 125, "ctx [▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮] 250k/200k 100%"],
   ] as const) {
     h.state.usage = { tokens, contextWindow: 200_000, percent };
-    expect(view.text()).toEndWith(expected);
+    expect(view.text().endsWith(expected)).toBe(true);
   }
   h.state.usage = undefined;
   h.state.model = undefined;
@@ -149,10 +149,10 @@ test("narrow layouts shorten values without dropping fields and sanitize termina
     if (width >= 16) expect(plain(lines[0]).match(/│/g)).toHaveLength(3);
   }
   const narrow = view.text(80);
-  expect(narrow).toStartWith("nix/");
+  expect(narrow.startsWith("nix/")).toBe(true);
   expect(narrow).toContain("│ ⎇ branch");
   expect(narrow).toContain("$0.000 │ ctx [▮▮▮▮▯▯▯▯▯▯▯▯▯▯▯▯] 50k/200k 25%");
-  expect(view.text(60)).toEndWith("ctx [▮▮▮▮▯▯▯▯▯▯▯▯▯▯▯▯] 50k/200k 25%");
+  expect(view.text(60).endsWith("ctx [▮▮▮▮▯▯▯▯▯▯▯▯▯▯▯▯] 50k/200k 25%")).toBe(true);
   expect(narrow).toContain("…");
 
   h.state.cwd = `${join(homedir(), "projects", "nix")}/\x1b[31mevil\x07`;
@@ -200,8 +200,8 @@ test("context advisory colors preserve capacity scale and follow live theme chan
   }
   h.state.usage = { tokens: 200_000, contextWindow: 1_000_000, percent: null };
   expect(view.footer.render(120)[0]).toContain(current.fg("error", "200k"));
-  expect(view.text()).toEndWith("ctx [       ?        ] 200k/1.0M ?");
+  expect(view.text().endsWith("ctx [       ?        ] 200k/1.0M ?")).toBe(true);
   h.state.usage = { tokens: null, contextWindow: 1_000_000, percent: null };
   expect(view.footer.render(120)[0]).toContain(current.fg("muted", "—"));
-  expect(view.text()).toEndWith("ctx —");
+  expect(view.text().endsWith("ctx —")).toBe(true);
 });

@@ -1,4 +1,8 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { once } from "node:events";
+import { createServer, type Server } from "node:http";
+import { Readable } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,14 +21,29 @@ afterAll(() => {
   rmSync(fixtures, { recursive: true, force: true });
 });
 
-const servers: Array<{ stop(force?: boolean): void }> = [];
-function serve(handler: (request: Request) => Response | Promise<Response>): string {
-  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: handler });
+const servers: Server[] = [];
+async function serve(handler: (request: Request) => Response | Promise<Response>): Promise<string> {
+  const server = createServer(async (req, res) => {
+    const request = new Request(`http://${req.headers.host}${req.url}`, { headers: req.headers as Record<string, string> });
+    const response = await handler(request);
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    if (!response.body) return res.end();
+    const body = Readable.fromWeb(response.body);
+    res.on("close", () => body.destroy());
+    body.pipe(res);
+  });
   servers.push(server);
-  return server.url.origin;
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing test port");
+  return `http://127.0.0.1:${address.port}`;
 }
 afterEach(() => {
-  for (const server of servers.splice(0)) server.stop(true);
+  for (const server of servers.splice(0)) {
+    server.close();
+    server.closeAllConnections();
+  }
 });
 
 function config(origin: string, overrides: Partial<WebConfig> = {}): WebConfig {
@@ -46,7 +65,7 @@ const pathOf = (request: Request) => new URL(request.url).pathname;
 async function waitForFile(file: string): Promise<void> {
   for (let attempt = 0; attempt < 250; attempt += 1) {
     if (existsSync(file)) return;
-    await Bun.sleep(20);
+    await sleep(20);
   }
   throw new Error(`${file} was not created`);
 }
@@ -64,7 +83,7 @@ const searchResponse = {
 describe("web_search", () => {
   test("normalizes results, reports partial engine failures, and rejects invalid data", async () => {
     let query: URLSearchParams | undefined;
-    const origin = serve((request) => {
+    const origin = await serve((request) => {
       query = new URL(request.url).searchParams;
       return json(searchResponse);
     });
@@ -78,10 +97,10 @@ describe("web_search", () => {
     expect(output.engines[0]).toMatchObject({ name: "Brave", status: "rate_limited", httpStatus: 429 });
     expect(output.warnings.join(" ")).toMatch(/Brave rate_limited.*Skipped 3 malformed/);
 
-    const empty = serve(() => json({ engineTimings: [{ name: "DuckDuckGo", status: "ok", resultCount: 0, time: 5 }], results: [] }));
+    const empty = await serve(() => json({ engineTimings: [{ name: "DuckDuckGo", status: "ok", resultCount: 0, time: 5 }], results: [] }));
     expect(await webSearch(config(empty), { query: "nothing" })).toMatchObject({ results: [], warnings: [], returned: 0, omitted: 0 });
 
-    const failed = serve(() =>
+    const failed = await serve(() =>
       json({ engineTimings: [{ name: "Brave", status: "rate_limited", resultCount: 0, time: 9, errorReason: "HTTP 429" }], results: [] }),
     );
     await expect(webSearch(config(failed), { query: "q" })).rejects.toThrow(/every engine reported an error/);
@@ -91,7 +110,7 @@ describe("web_search", () => {
       [() => respond("<html></html>", "text/html"), /unsupported content type/],
       [() => json({ error: "nope" }, 429), /HTTP 429/],
     ] as const) {
-      const broken = serve(handler);
+      const broken = await serve(handler);
       await expect(webSearch(config(broken), { query: "q" })).rejects.toThrow(pattern);
     }
     await expect(webSearch(config(failed), { query: "  " })).rejects.toThrow(/query must not be empty/);
@@ -109,7 +128,7 @@ describe("web_fetch", () => {
       "/huge": () => respond("x".repeat(2 * 1024 * 1024 + 1), "text/plain"),
       "/long": () => respond(long, "text/plain"),
     };
-    const origin = serve((request) => {
+    const origin = await serve((request) => {
       accept = request.headers.get("accept") ?? "";
       return routes[pathOf(request)]?.() ?? respond("plain body", "text/plain; charset=utf-8");
     });
@@ -126,7 +145,7 @@ describe("web_fetch", () => {
     const output = await webFetch(config(origin), { url: `${origin}/long` });
     expect(output).toMatchObject({ truncated: true, contentChars: long.length });
     expect(output.content).toBe("a".repeat(11_999));
-    expect(output.fullContentPath).toBeString();
+    expect(output.fullContentPath).toBeTypeOf("string");
     const path = output.fullContentPath!;
     artifacts.push(path);
     expect(statSync(dirname(path)).mode & 0o777).toBe(0o700);
@@ -145,7 +164,7 @@ describe("web_fetch", () => {
       "/page": () => respond("<html><body>page</body></html>", "text/html"),
       "/missing": () => new Response("gone", { status: 404, headers: { "content-type": "text/plain" } }),
     };
-    const origin = serve((request) => routes[pathOf(request)]?.() ?? redirect("/loop"));
+    const origin = await serve((request) => routes[pathOf(request)]?.() ?? redirect("/loop"));
 
     expect(await webFetch(config(origin), { url: `${origin}/a` })).toMatchObject({ redirects: 2, finalUrl: `${origin}/c`, content: "done" });
     await expect(webFetch(config(origin), { url: `${origin}/loop` })).rejects.toThrow(/too many redirects \(limit 5\)/);
@@ -154,14 +173,14 @@ describe("web_fetch", () => {
     await expect(webFetch(config(origin), { url: `${origin}/missing` })).rejects.toThrow(/HTTP 404/);
     await expect(webFetch(config(origin), { url: "file:///etc/passwd" })).rejects.toThrow(/unsupported URL scheme/);
     await expect(webFetch(config(origin), { url: "example.com" })).rejects.toThrow(/invalid URL/);
-    const image = serve(() => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } }));
+    const image = await serve(() => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "content-type": "image/png" } }));
     await expect(webFetch(config(image), { url: `${image}/pic.png` })).rejects.toThrow(/unsupported content type "image\/png"/);
     await expect(webFetch(config(origin, { python: join(fixtures, "absent-python") }), { url: `${origin}/page` })).rejects.toThrow(/could not run/);
   });
 
   test("aborts through the shared deadline helper", async () => {
-    const stream = () => new ReadableStream({ async pull(c) { await Bun.sleep(25); c.enqueue(new TextEncoder().encode("chunk")); } });
-    const slow = serve(() => new Response(stream(), { headers: { "content-type": "text/plain" } }));
+    const stream = () => new ReadableStream({ async pull(c) { await sleep(25); c.enqueue(new TextEncoder().encode("chunk")); } });
+    const slow = await serve(() => new Response(stream(), { headers: { "content-type": "text/plain" } }));
     const cached = new AbortController();
     cached.abort();
 
@@ -186,7 +205,7 @@ describe("web_fetch", () => {
     const paragraphs = Array.from({ length: 150 }, (_, index) =>
       `<p>Section ${index}: widgets are small components; this paragraph explains extraction and usage in documentation pages.</p>`).join("\n");
     const longHtml = xhtml.replace("</article>", `${paragraphs}<p>OMITTED-ARTICLE-TAIL</p></article>`);
-    const origin = serve((request) => pathOf(request) === "/empty" ? respond(empty, "text/html") :
+    const origin = await serve((request) => pathOf(request) === "/empty" ? respond(empty, "text/html") :
       respond(pathOf(request) === "/long" ? longHtml : xhtml, "application/xhtml+xml; charset=utf-8"));
 
     const output = await webFetch(config(origin), { url: `${origin}/guide` });
@@ -198,11 +217,11 @@ describe("web_fetch", () => {
 
     const long = await webFetch(config(origin), { url: `${origin}/long` });
     expect(long.truncated).toBe(true);
-    expect(long.fullContentPath).toBeString();
+    expect(long.fullContentPath).toBeTypeOf("string");
     artifacts.push(long.fullContentPath!);
     const full = readFileSync(long.fullContentPath!, "utf8");
     expect(full.length).toBe(long.contentChars);
-    expect(full).toStartWith(long.content);
+    expect(full.startsWith(long.content)).toBe(true);
     expect(full.slice(long.content.length)).toContain("OMITTED-ARTICLE-TAIL");
     expect(full).not.toMatch(/<html|<script|do not keep this/);
 
@@ -220,7 +239,7 @@ describe("web_fetch", () => {
 <p>Café widgets are small components; this paragraph explains why extraction matters for example documentation pages.</p>
 <p>More café details about widgets and their usage in practice make this article readable.</p></article></body></html>`;
     const stale = '<meta charset="utf-8">';
-    const origin = serve((request) => {
+    const origin = await serve((request) => {
       switch (pathOf(request)) {
         case "/meta": return respondBytes(latin1(article('<meta charset="windows-1252">')), "text/html");
         case "/no-metadata": return respondBytes(utf8(article("")), "text/html");
@@ -256,7 +275,7 @@ describe("extension contract", () => {
   }
 
   test("registers codemode tools whose structured output matches the declared schema", async () => {
-    const origin = serve((request) => (request.url.includes("/api/search") ? json(searchResponse) :
+    const origin = await serve((request) => (request.url.includes("/api/search") ? json(searchResponse) :
       respond(pathOf(request) === "/long" ? "evidence\n".repeat(2000) : "# Page\n\nContent", "text/markdown")));
     const [searchTool, fetchTool] = registered(origin);
 
@@ -273,7 +292,7 @@ describe("extension contract", () => {
     const search = await searchTool.execute("1", { query: "nix flakes" });
     const fetch = await fetchTool.execute("2", { url: `${origin}/page` });
     const longFetch = await fetchTool.execute("3", { url: `${origin}/long` });
-    expect(longFetch.structuredContent.fullContentPath).toBeString();
+    expect(longFetch.structuredContent.fullContentPath).toBeTypeOf("string");
     artifacts.push(longFetch.structuredContent.fullContentPath);
     for (const [tool, output] of [[searchTool, search], [fetchTool, fetch], [fetchTool, longFetch]] as const) {
       expect(JSON.parse(output.content[0].text)).toEqual(output.structuredContent);
@@ -283,7 +302,7 @@ describe("extension contract", () => {
   });
 
   test("normalizes malformed engine metadata into the registered output schema", async () => {
-    const origin = serve(() =>
+    const origin = await serve(() =>
       respond('{"engineTimings":[{"name":"probe","status":"ok","resultCount":1.5,"time":1e309,"httpStatus":1.5},' +
         '{"name":"negative","status":"ok","resultCount":-3,"time":-1,"httpStatus":429},' +
         '{"name":"overflow","status":"ok","resultCount":1e309,"time":1.2,"httpStatus":1e309}],"results":[]}', "application/json"),
@@ -314,7 +333,7 @@ describe("extension contract", () => {
       );
       let openGate = () => {};
       const gate = new Promise<void>((resolve) => (openGate = resolve));
-      const origin = serve(async (request) => {
+      const origin = await serve(async (request) => {
         if (pathOf(request) !== "/plain") return respond("<html><body>page</body></html>", "text/html");
         await gate;
         return respond("# Page\n\nContent", "text/markdown");

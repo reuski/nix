@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { stripVTControlCharacters } from "node:util";
 import {
   AssistantMessageComponent, CustomEditor, getMarkdownTheme, getSelectListTheme, initTheme, ToolExecutionComponent,
@@ -61,8 +61,8 @@ test("diff previews are bounded and confirmed; expansion retains output and reco
     const background = lines[1].match(/^\x1b\[48;[\d;]+m/)![0];
     for (const line of lines.slice(1)) {
       expect(visibleWidth(line)).toBe(width);
-      expect(line).toStartWith(background);
-      expect(line).toEndWith("\x1b[49m");
+      expect(line.startsWith(background)).toBe(true);
+      expect(line.endsWith("\x1b[49m")).toBe(true);
       expect(line.slice(0, -5)).not.toMatch(/\x1b\[(?:0|49)?m/);
     }
   }
@@ -135,7 +135,7 @@ test("codemode previews reserve duration at narrow widths and retain truncated a
     const line = plain(view.render(width))[3];
     expect(visibleWidth(line)).toBe(width);
     expect(line).toMatch(/^ {2}✓ bash.* {2,}50ms/);
-    expect(line).toEndWith(width >= 40 ? "50ms $0.01" : "50ms");
+    expect(line.endsWith(width >= 40 ? "50ms $0.01" : "50ms")).toBe(true);
     expect(line).not.toContain("END-COMMAND");
     if (width === 200) expect(line).toMatch(/\.{3} {80,}50ms/);
   }
@@ -208,7 +208,7 @@ test("prompt and thinking markers preserve native input, expansion and component
   editor.focused = true;
   editor.handleInput("hello");
   const line = editor.render(40)[1];
-  expect(line).toStartWith("❯ hello");
+  expect(line.startsWith("❯ hello")).toBe(true);
   expect(line).toContain(CURSOR_MARKER);
   expect(visibleWidth(line.split(CURSOR_MARKER)[0])).toBe(7);
   let submitted = "";

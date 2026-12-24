@@ -121,23 +121,9 @@
       );
 
       hostDomains = concatLists (
-        (mapAttrsToList (
-          _: s:
-          [
-            s.domain
-          ]
-          ++ s.aliases
-        ) cfg.sites)
-        ++ (mapAttrsToList (
-          _: s:
-          if s.domain == null then
-            [ ]
-          else
-            [
-              s.domain
-            ]
-            ++ s.aliases
-        ) cfg.services)
+        map (app: if app.domain == null then [ ] else [ app.domain ] ++ app.aliases) (
+          builtins.attrValues cfg.sites ++ builtins.attrValues cfg.services
+        )
       );
       servicePorts = mapAttrsToList (_: s: s.port) cfg.services;
 

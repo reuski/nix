@@ -48,29 +48,26 @@
 
         userTasks = [
           {
-            label = "bun run file";
-            command = "bun";
-            args = [
-              "run"
-              "$ZED_FILE"
-            ];
+            label = "node run file";
+            command = lib.getExe pkgs.nodejs_latest;
+            args = [ "$ZED_FILE" ];
           }
           {
-            label = "bun test";
-            command = "bun";
+            label = "npm test";
+            command = lib.getExe' pkgs.nodejs_latest "npm";
             args = [ "test" ];
           }
           {
-            label = "bun test file";
-            command = "bun";
+            label = "node test file";
+            command = lib.getExe pkgs.nodejs_latest;
             args = [
-              "test"
+              "--test"
               "$ZED_FILE"
             ];
           }
           {
-            label = "bun dev";
-            command = "bun";
+            label = "npm run dev";
+            command = lib.getExe' pkgs.nodejs_latest "npm";
             args = [
               "run"
               "dev"

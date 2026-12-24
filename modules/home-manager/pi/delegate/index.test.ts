@@ -1,4 +1,6 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { launch, timeoutBin } from "./fixtures.ts";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, beforeEach, expect, test } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,7 +39,7 @@ afterAll(() => {
 function parent({ active = allTools, callable = active, approve, rexTimeoutMs = 2000 }:
   { active?: string[]; callable?: string[]; approve?: boolean; rexTimeoutMs?: number } = {}) {
   const tool = createDelegateTool({ getActiveTools: () => active } as ExtensionAPI, {
-    runner, stateRoot, rexCommand: rex, rexTimeoutMs, agentDir: root, timeoutBin: Bun.which("timeout")!,
+    runner, stateRoot, rexCommand: rex, rexTimeoutMs, agentDir: root, timeoutBin,
     clampThinkingLevel: (m, level) => m.reasoning ? level : "off",
   });
   const ctx = {
@@ -92,7 +94,7 @@ test("detached never probes Rex; auto falls back when pane identity mismatches",
   process.env.REX_BLOCK = "not-mine";
   for (const transport of ["detached", "auto"] as const) {
     const { run } = await p.start({ transport });
-    for (let i = 0; i < 100 && !existsSync(join(dir(run.id), "argv")); i++) await Bun.sleep(10);
+    for (let i = 0; i < 100 && !existsSync(join(dir(run.id), "argv")); i++) await sleep(10);
     expect(args(run.id)).toEqual([dir(run.id), root, "test/model", "medium", "read", "300s"]);
     expect(read(rex + ".calls")).toBe(transport === "auto" ? "--autostart=false whoami --json\n" : "");
   }
@@ -139,7 +141,7 @@ test("an unstarted writer can be withdrawn headlessly; only live held runs ask b
   const prepared = await p.start({ preset: "worker", transport: "hold" });
   expect(await p.call({ action: "cancel", id: prepared.run.id })).toMatchObject({ cancelled: true, released: true });
   const { run } = await p.start({ preset: "worker" });
-  const wrapper = Bun.spawn(["sh", "-c", "read -r line", "sh", dir(run.id)], { stdin: "pipe" });
+  const wrapper = launch(["sh", "-c", "read -r line", "sh", dir(run.id)], { stdin: true });
   try {
     writeFileSync(join(dir(run.id), "wrapper.pid"), `${wrapper.pid}\n`);
     const cancel = { action: "cancel", id: run.id } as const;

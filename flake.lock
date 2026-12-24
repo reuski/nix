@@ -123,11 +123,11 @@
     "hevi-live": {
       "flake": false,
       "locked": {
-        "lastModified": 1797622282,
-        "narHash": "sha256-YmVFQJC0izreSVCK8BvdHhymA74g85QPd11zM5zwZZw=",
+        "lastModified": 1798100499,
+        "narHash": "sha256-VHqughcyldyV+A+LM/5p2MY8OZcIQnOa7v1t1SreUps=",
         "ref": "refs/heads/main",
-        "rev": "2e8f9c52cf32468da0aa925592f4153f40ca38c9",
-        "revCount": 32,
+        "rev": "67c62a1a8d7a024428169bd29905d677f322df7f",
+        "revCount": 33,
         "type": "git",
         "url": "ssh://git@github.com/reuski/hevi.live"
       },
@@ -195,11 +195,11 @@
     "juttu": {
       "flake": false,
       "locked": {
-        "lastModified": 1797847934,
-        "narHash": "sha256-KPem03y6A+RRTGqkN2B0RXPFgtdV5mwuAOsV2XBuaj0=",
+        "lastModified": 1798100737,
+        "narHash": "sha256-MQbXECx+Iu1EcKyUw0bVSLZuEUfHCSHs/pGMJzigBLQ=",
         "ref": "refs/heads/main",
-        "rev": "d94f4d364f861ba9a55c6a41f64ffad641567be0",
-        "revCount": 70,
+        "rev": "869476f9ed7660368dd6653f3b2dc0d756c22dd9",
+        "revCount": 71,
         "type": "git",
         "url": "ssh://git@github.com/reuski/juttu"
       },
@@ -341,11 +341,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796892183,
-        "narHash": "sha256-Ihnoaxy8R5xYYr6eQU9jdtu/DW8HtXANWRgYt9L3omc=",
+        "lastModified": 1798103178,
+        "narHash": "sha256-22wSNXimJEw0FEcJxnkZzXG6YpQ+87/kiiEo+L0ezHY=",
         "owner": "reuski",
         "repo": "skaldi",
-        "rev": "b78a8f8e9393f2c10383a4044ecaca9d384a3bab",
+        "rev": "4258369cdd483b57b0bfd9367ae80093840d1e05",
         "type": "github"
       },
       "original": {

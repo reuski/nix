@@ -1,4 +1,6 @@
-import { afterAll, expect, test } from "bun:test";
+import { launch, timeoutBin } from "./fixtures.ts";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, expect, test } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -7,12 +9,12 @@ import { join } from "node:path";
 import { DelegateLifecycle } from "./lifecycle.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-lifecycle-")));
-const timeout = Bun.which("timeout")!, runner = join(root, "run.sh");
-const lc = new DelegateLifecycle({ root, timeoutBin: timeout });
+const runner = join(root, "run.sh");
+const lc = new DelegateLifecycle({ root, timeoutBin });
 const owner = "lead";
 const read = (file: string) => readFileSync(file, "utf8");
-writeFileSync(runner, read(join(import.meta.dir, "scripts/run.sh")).replaceAll("@timeout@", timeout)
-  .replaceAll("@handback@", join(import.meta.dir, "scripts/handback.ts")));
+writeFileSync(runner, read(join(import.meta.dirname, "scripts/run.sh")).replaceAll("@timeout@", timeoutBin)
+  .replaceAll("@handback@", join(import.meta.dirname, "scripts/handback.ts")));
 writeFileSync(join(root, "pi"), `#!/bin/sh
 case " $* " in *" --list-models "*) echo 'fixture model'; exit 0;; esac
 read -r line || exit 4
@@ -26,8 +28,8 @@ function prepare(options: Partial<Parameters<typeof lc.prepare>[0]> = {}) {
   return lc.prepare({ sessionId: owner, handoff: "result", repo: root, tools: ["read"], model: "fixture/model", thinking: "off", budget: "3s", ...options });
 }
 function start({ dir, metadata: m }: ReturnType<typeof prepare>, env: Record<string, string> = {}) {
-  return Bun.spawn(["sh", runner, dir, m.repo, m.model, m.thinking, m.tools.join(","), m.budget], {
-    env: { PATH: `${root}:${process.env.PATH}`, ...env }, stdin: "ignore", stdout: "ignore", stderr: "ignore",
+  return launch(["sh", runner, dir, m.repo, m.model, m.thinking, m.tools.join(","), m.budget], {
+    env: { PATH: `${root}:${process.env.PATH}`, ...env },
   });
 }
 function gitRepo() {
@@ -35,7 +37,7 @@ function gitRepo() {
 }
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 4000;
-  while (!predicate()) { if (Date.now() > deadline) throw new Error("fixture timed out"); await Bun.sleep(10); }
+  while (!predicate()) { if (Date.now() > deadline) throw new Error("fixture timed out"); await sleep(10); }
 }
 
 test("runs are private, session-scoped, and reject unsafe inputs", () => {
@@ -155,7 +157,7 @@ test("interrupting a wait leaves the writer live; cancelling it cannot publish t
 
 test("even a real timeout in the recorded group is not signalled without this run's marker", async () => {
   const run = prepare(), decoyFile = join(run.dir, "decoy.pid");
-  const wrapper = Bun.spawn(["sh", "-c", '"$1" --kill-after=10s 5s sleep 5 & echo $! > "$2"; wait', "sh", timeout, decoyFile, run.dir]);
+  const wrapper = launch(["sh", "-c", '"$1" --kill-after=10s 5s sleep 5 & echo $! > "$2"; wait', "sh", timeoutBin, decoyFile, run.dir]);
   let decoy = 0;
   try {
     await until(() => existsSync(decoyFile) && !!read(decoyFile).trim());

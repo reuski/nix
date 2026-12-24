@@ -4,14 +4,13 @@
     pi-coding-agent = final.writeShellApplication {
       name = "pi";
       runtimeInputs = [
-        final.bun
-        final.nodejs
+        final.nodejs_latest
         final.ripgrep
         final.fd
       ];
       text = ''
         export PI_SKIP_VERSION_CHECK="''${PI_SKIP_VERSION_CHECK:-1}"
-        exec ${final.lib.getExe final.bun} x @earendil-works/pi-coding-agent@latest "$@"
+        exec ${final.lib.getExe' final.nodejs_latest "npx"} --yes @earendil-works/pi-coding-agent@latest "$@"
       '';
       meta = {
         description = "Pi Coding Agent";

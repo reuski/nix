@@ -86,24 +86,9 @@
   ];
 
   sops.secrets = {
-    "web/beebud/env" = {
-      owner = config.web.user;
-      group = config.web.group;
-      mode = "0400";
-      restartUnits = [ "web-beebud.service" ];
-    };
-    "web/wahuu-games/env" = {
-      owner = config.web.user;
-      group = config.web.group;
-      mode = "0400";
-      restartUnits = [ "web-wahuu-games.service" ];
-    };
-    "web/juttu/env" = {
-      owner = config.web.user;
-      group = config.web.group;
-      mode = "0400";
-      restartUnits = [ "web-juttu.service" ];
-    };
+    "web/beebud/env".restartUnits = [ "web-beebud.service" ];
+    "web/wahuu-games/env".restartUnits = [ "web-wahuu-games.service" ];
+    "web/juttu/env".restartUnits = [ "web-juttu.service" ];
     "web/hevi-live/decision-api-key" = { };
   };
 
