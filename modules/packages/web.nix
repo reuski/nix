@@ -123,7 +123,7 @@
         '';
       };
 
-      web-beebud = bunApp {
+      web-beebud = final.buildNpmPackage {
         pname = "beebud";
         version = "0-unstable-2026-08-31";
         src = fetchFromGitHub {
@@ -132,13 +132,12 @@
           rev = "5159629e5e2ef73d55299c67c16651497f5b17b3";
           hash = "sha256-foxd0EbuqONcrtdRnLPXRX8KOQpRQcffnxh9uXV+Sa4=";
         };
-        depsHash = "sha256-kWm3thvDSgxodii94PHKFE7YvF+xi01/ADW9xz6PwqI=";
-        installPhase = ''
-          mkdir -p $out
-          cp -r build $out/build
-          ln -s "$nodeModules" $out/node_modules
-          makeWrapper ${lib.getExe bun} $out/bin/web-beebud \
-            --add-flags "$out/build/index.js"
+        nodejs = final.nodejs_latest;
+        npmDepsHash = "sha256-+GEY6HDHVqq4nNkt3cTqunc0/BIm+KUCN+v7Df1jF4o=";
+        nativeBuildInputs = [ makeWrapper ];
+        postInstall = ''
+          makeWrapper ${lib.getExe final.nodejs_latest} $out/bin/web-beebud \
+            --add-flags "$out/lib/node_modules/beebud/build/index.js"
         '';
       };
 

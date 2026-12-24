@@ -47,6 +47,8 @@
     };
   };
 
+  systemd.services.web-beebud.environment.ORIGIN = "https://${config.web.services.beebud.domain}";
+
   systemd.services.sync-hevi-live = {
     description = "Sync hevi.live gig sources";
     after = [ "network-online.target" ];
