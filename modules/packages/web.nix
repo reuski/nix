@@ -141,20 +141,37 @@
         '';
       };
 
-      web-juttu = bunApp {
-        pname = "juttu";
-        version = "0-unstable-${builtins.substring 0 7 (inputs.juttu.rev or "unknown")}";
-        src = inputs.juttu.outPath;
-        depsHash = "sha256-9AqOAJ3yMUcRxI3RUvWs4s1F4EdVbpz31fLHUMUbRic=";
-        buildCommand = "bun ./node_modules/vite/bin/vite.js build";
-        installPhase = ''
-          mkdir -p $out
-          cp -r build $out/build
-          ln -s "$nodeModules" $out/node_modules
-          makeWrapper ${lib.getExe bun} $out/bin/web-juttu \
-            --add-flags "$out/build/index.js"
-        '';
-      };
+      web-juttu =
+        let
+          pname = "juttu";
+          version = "0-unstable-${builtins.substring 0 7 (inputs.juttu.rev or "unknown")}";
+          src = inputs.juttu.outPath;
+        in
+        if builtins.pathExists "${src}/package-lock.json" then
+          final.buildNpmPackage {
+            inherit pname version src;
+            nodejs = final.nodejs_26;
+            npmDepsHash = "sha256-WLQwd34kP/5O+Ztt4mRaCFDYYQWnhUwM0Cw0PZHRIkM=";
+            nativeBuildInputs = [ makeWrapper ];
+            postInstall = ''
+              makeWrapper ${lib.getExe final.nodejs_26} $out/bin/web-juttu \
+                --add-flags "$out/lib/node_modules/juttu/build/index.js"
+            '';
+          }
+        else
+          # Remove once the private input advances to the Node release.
+          bunApp {
+            inherit pname version src;
+            depsHash = "sha256-9AqOAJ3yMUcRxI3RUvWs4s1F4EdVbpz31fLHUMUbRic=";
+            buildCommand = "bun ./node_modules/vite/bin/vite.js build";
+            installPhase = ''
+              mkdir -p $out
+              cp -r build $out/build
+              ln -s "$nodeModules" $out/node_modules
+              makeWrapper ${lib.getExe bun} $out/bin/web-juttu \
+                --add-flags "$out/build/index.js"
+            '';
+          };
 
       web-hevi-live = final.buildNpmPackage {
         pname = "hevi-live";
