@@ -156,25 +156,26 @@
         '';
       };
 
-      web-hevi-live = bunApp {
+      web-hevi-live = final.buildNpmPackage {
         pname = "hevi-live";
         version = "0-unstable-${builtins.substring 0 7 (inputs.hevi-live.rev or "unknown")}";
         src = inputs.hevi-live.outPath;
-        depsHash = "sha256-k+iuOY61yivArq1qaGWHHSAwwFhr+sdQ9t8OzKgbrXk=";
+        nodejs = final.nodejs_26;
+        npmDepsHash = "sha256-/zSIsBcUrpINVGLKfxPW+0ml4lxK8nPD3EG+Ozrk8SU=";
+        nativeBuildInputs = [ makeWrapper ];
         installPhase = ''
-          mkdir -p $out
-          cp -r dist $out/dist
-          # playwright-core is external so Bun loads it at runtime. Supply the
-          # Nixpkgs driver rather than the npm copy: the module and its browser
-          # revisions must come from the same nixpkgs, or Playwright looks for a
-          # firefox-* directory the PLAYWRIGHT_BROWSERS_PATH link farm lacks.
+          runHook preInstall
           mkdir -p $out/node_modules
+          cp -r dist package.json $out/
+          cp -r node_modules/htmlrewriter $out/node_modules/
+          # Use the driver that matches the Firefox revision in PLAYWRIGHT_BROWSERS_PATH.
           ln -s ${playwright-driver} $out/node_modules/playwright-core
-          makeWrapper ${lib.getExe bun} $out/bin/web-hevi-live \
+          makeWrapper ${lib.getExe final.nodejs_26} $out/bin/web-hevi-live \
             --add-flags "$out/dist/web.js"
-          makeWrapper ${lib.getExe bun} $out/bin/sync-hevi-live \
+          makeWrapper ${lib.getExe final.nodejs_26} $out/bin/sync-hevi-live \
             --set PLAYWRIGHT_BROWSERS_PATH ${playwrightFirefox} \
             --add-flags "$out/dist/sync.js"
+          runHook postInstall
         '';
       };
 
