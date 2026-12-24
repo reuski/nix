@@ -44,7 +44,7 @@
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "reuski.dev";
-          rev = "efad06234cccbedac9edd8b84f0b32ac0cb8688c";
+          rev = "2eb1f4cf8cf0394e0aba912fa6f58e52db95ccc5";
           hash = "sha256-Z3a87XugWmyn0o64UHRH3Nm7Etd72Pynz38rx8Qs0og=";
         };
         npmDepsHash = "sha256-neWDs0Mvt0h0HOOZ4bQUFXqA7YpiRM1+Fa3fXAJvkhw=";
