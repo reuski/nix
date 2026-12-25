@@ -40,12 +40,12 @@
     {
       web-reuski-dev = buildNpmPackage {
         pname = "reuski-dev";
-        version = "0-unstable-2026-12-24";
+        version = "0-unstable-2026-12-25";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "reuski.dev";
-          rev = "efad06234cccbedac9edd8b84f0b32ac0cb8688c";
-          hash = "sha256-Z3a87XugWmyn0o64UHRH3Nm7Etd72Pynz38rx8Qs0og=";
+          rev = "f1e02aa0bc477a31e532143263562eb954338f43";
+          hash = "sha256-NKhA+KwJPSNXaF1xw9Oq4GuGF3KOpUw73eYN28MhFaI=";
         };
         npmDepsHash = "sha256-neWDs0Mvt0h0HOOZ4bQUFXqA7YpiRM1+Fa3fXAJvkhw=";
         installPhase = ''
@@ -57,12 +57,12 @@
 
       web-beebud = nodeService {
         pname = "beebud";
-        version = "0-unstable-2026-12-24";
+        version = "0-unstable-2026-12-25";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "beebud";
-          rev = "f5894c517be85c450ababb0e7b4364ab59ba2850";
-          hash = "sha256-M/yIxg8lEFXRA3aQbJaqDWlT5AhJ8twDcjMzSt9hDkI=";
+          rev = "d3dd83d227ce2865cd3de4cd2c2acca7bb461fdd";
+          hash = "sha256-WiIVIm4ZujkjgMqBg83l6x8qcyJsxuMDnrujt5aEkGs=";
         };
         npmDepsHash = "sha256-+GEY6HDHVqq4nNkt3cTqunc0/BIm+KUCN+v7Df1jF4o=";
       };
@@ -78,7 +78,7 @@
         pname = "hevi-live";
         version = "0-unstable-${inputs.hevi-live.shortRev or "unknown"}";
         src = inputs.hevi-live.outPath;
-        npmDepsHash = "sha256-/zSIsBcUrpINVGLKfxPW+0ml4lxK8nPD3EG+Ozrk8SU=";
+        npmDepsHash = "sha256-IdjQX/5dK3Rp1vUZrYEtvT/lwYtR0kR/CSGuAHfUueE=";
         nativeBuildInputs = [ makeWrapper ];
         installPhase = ''
           runHook preInstall
@@ -97,14 +97,14 @@
 
       web-wahuu-games = nodeService {
         pname = "wahuu-games";
-        version = "0-unstable-2026-12-24";
+        version = "0-unstable-2026-12-25";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "3cb319a240135fb4614d731526b69d8ea022e707";
-          hash = "sha256-itPUM/1sctOhMiU8k1ZQ7r79BQCgZtBsNEN9mThcd0E=";
+          rev = "84d7f4529d95d05e9e4030a348cff701abbc5d94";
+          hash = "sha256-561bYIH2itY+f/ESHSDKDFpKkbDzRV36IPHVkOVcVWY=";
         };
-        npmDepsHash = "sha256-D/+IKESPmufen/cmsA/kSX77eaeUb4NnPiM6QxyhN+4=";
+        npmDepsHash = "sha256-deshiAlmHYeJWTFWyai753osRz/P/L/iycu+ERidoco=";
         entryPoint = "src/server/index.ts";
       };
     };

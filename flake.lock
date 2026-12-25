@@ -107,11 +107,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797589268,
-        "narHash": "sha256-H+mOzAmd5nfxJj/glPTZL1SL9xNLbBFSASCVu73ElJc=",
+        "lastModified": 1798184755,
+        "narHash": "sha256-auhy3nwKzcOhfD3BrpVBZlRuQI+SbrKi6/kZMeGo88I=",
         "owner": "reuski",
         "repo": "heimdash",
-        "rev": "3f34be5967a5b97c8faf84e6e429c091a82b8e04",
+        "rev": "461a75c8bd9231ebd26a053c15fa58b4806fbb0b",
         "type": "github"
       },
       "original": {
@@ -123,11 +123,11 @@
     "hevi-live": {
       "flake": false,
       "locked": {
-        "lastModified": 1798100499,
-        "narHash": "sha256-VHqughcyldyV+A+LM/5p2MY8OZcIQnOa7v1t1SreUps=",
+        "lastModified": 1798184313,
+        "narHash": "sha256-+UPUXZ1wPWASFJPRAeA5SVKRtHV/JWQ8Z1dR5NJrwqY=",
         "ref": "refs/heads/main",
-        "rev": "67c62a1a8d7a024428169bd29905d677f322df7f",
-        "revCount": 33,
+        "rev": "71bc4eb607ab04465a0ef60b167b9c05650efff7",
+        "revCount": 37,
         "type": "git",
         "url": "ssh://git@github.com/reuski/hevi.live"
       },
@@ -195,11 +195,11 @@
     "juttu": {
       "flake": false,
       "locked": {
-        "lastModified": 1798100737,
-        "narHash": "sha256-MQbXECx+Iu1EcKyUw0bVSLZuEUfHCSHs/pGMJzigBLQ=",
+        "lastModified": 1798184313,
+        "narHash": "sha256-QHMmPWDJ76q/jpVGbyfF6LDWd6EmXwaPSKn4FcjkWQc=",
         "ref": "refs/heads/main",
-        "rev": "869476f9ed7660368dd6653f3b2dc0d756c22dd9",
-        "revCount": 71,
+        "rev": "010084264585ec0145a8e9cb5c05c09ef2c7c89d",
+        "revCount": 75,
         "type": "git",
         "url": "ssh://git@github.com/reuski/juttu"
       },
@@ -341,11 +341,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798103178,
-        "narHash": "sha256-22wSNXimJEw0FEcJxnkZzXG6YpQ+87/kiiEo+L0ezHY=",
+        "lastModified": 1798184694,
+        "narHash": "sha256-W7Tc406lR5JtLoqUz73KMUeMPrMYcsx5ZHLLS9VJH3E=",
         "owner": "reuski",
         "repo": "skaldi",
-        "rev": "4258369cdd483b57b0bfd9367ae80093840d1e05",
+        "rev": "696376256f3055f74c6186d3b24e3c73fc91795a",
         "type": "github"
       },
       "original": {
