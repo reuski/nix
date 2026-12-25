@@ -1,4 +1,4 @@
-name: check
+name: CI
 
 on:
   pull_request:
@@ -30,32 +30,36 @@ jobs:
     outputs:
       hosts: ${{ steps.scope.outputs.hosts }}
     steps:
-      - id: scope
+      - name: Select host checks
+        id: scope
         env:
           HOSTS: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
-        run: echo "hosts=$HOSTS" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Run host checks from main or open a pull request." >&2
+            exit 1
+          fi
+          echo "hosts=$HOSTS" >> "$GITHUB_OUTPUT"
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-
-      - uses: ./.github/actions/private-ssh
+      - name: Set up Nix
+        uses: ./.github/actions/setup
+      - name: Configure private inputs
+        uses: ./.github/actions/private-ssh
         if: steps.scope.outputs.hosts == 'true'
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
-
-      - name: Verify sops recipients
+      - name: Verify SOPS files and recipients
         run: python3 .github/scripts/check-sops-recipients.py
-
       - name: Verify private host imports
         run: python3 .github/scripts/check-private-imports.py
-
       - name: Format
         run: |
           rev=$(jq -er '.nodes.root.inputs.nixpkgs as $n | .nodes[$n].locked.rev' flake.lock)
           nix run "github:NixOS/nixpkgs/$rev#nixfmt-tree" -- --ci
-
       - name: Evaluate checks
         if: steps.scope.outputs.hosts == 'true'
         run: nix flake check --no-update-lock-file --no-build --all-systems
@@ -74,24 +78,17 @@ jobs:
           - shodan
           - ukko
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-
-      - name: Configure cachix
-        if: github.event_name == 'push'
-        uses: cachix/cachix-action@v18
-        with:
-          name: reuski
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipAddingSubstituter: true
-
-      - uses: ./.github/actions/private-ssh
+      - name: Set up Nix
+        uses: ./.github/actions/setup
+      - name: Configure private inputs
+        uses: ./.github/actions/private-ssh
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
-
       - name: Build ${{ matrix.host }}
         run: nix build --no-update-lock-file --no-link ".#checks.x86_64-linux.nixos-${{ matrix.host }}" --print-build-logs
 
@@ -101,24 +98,17 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-
-      - uses: ./.github/actions/private-ssh
+      - name: Set up Nix
+        uses: ./.github/actions/setup
+      - name: Configure private inputs
+        uses: ./.github/actions/private-ssh
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
-
-      - name: Configure cachix
-        if: github.event_name == 'push'
-        uses: cachix/cachix-action@v18
-        with:
-          name: reuski
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          skipAddingSubstituter: true
-
       - name: Build abraxas
         run: nix build --no-update-lock-file --no-link ".#checks.aarch64-darwin.darwin-abraxas" --print-build-logs
 
@@ -128,7 +118,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - env:
+      - name: Verify required checks
+        env:
           EVALUATE: ${{ needs.evaluate.result }}
           HOSTS: ${{ needs.evaluate.outputs.hosts }}
           NIXOS: ${{ needs.nixos.result }}

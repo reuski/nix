@@ -4,7 +4,7 @@ description: Install Nix and configure substituters. Run after actions/checkout.
 runs:
   using: composite
   steps:
-    - uses: cachix/install-nix-action@v32
+    - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
       with:
         github_access_token: ${{ github.token }}
         extra_nix_config: |

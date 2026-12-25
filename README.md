@@ -5,7 +5,7 @@
 - NixOS: `sudo nixos-rebuild switch --flake ".#$(hostname -s)"`
 - Mac: `sudo darwin-rebuild switch --flake .#abraxas`
 
-Published: `--refresh --flake 'github:reuski/nix/main#<host>'`. [Daily updates](.github/workflows/update.yml) · [CI](.github/workflows/check.yml)
+Published: `--refresh --flake 'github:reuski/nix/main#<host>'`. [Daily updates](.github/workflows/update-lock.yml) · [CI](.github/workflows/ci.yml)
 
 ## Boot recovery · hiisi, sampo, ukko
 
@@ -171,6 +171,12 @@ On matching builders:
 nix build --no-link -L .#checks.x86_64-linux.nixos-sampo
 nix build --no-link -L .#checks.aarch64-darwin.darwin-abraxas
 ```
+
+## Web deployment
+
+The [updater](.github/workflows/update-lock.yml) refreshes the public site revisions and npm hashes in `modules/packages/web.nix` and the private Juttu and hevi.live inputs in `flake.lock`. Review the changes and the `nixos (shodan)` build before merging. CI uses read-only deploy keys. Keep Cachix read-only: the host closures include private application code.
+
+At 02:00 local time, ukko resolves `main` once, builds Shodan, then switches it over SSH. GitHub never needs a host login or a SOPS decryption key. Ukko uses its own read-only GitHub keys. Shodan loads service credentials at runtime from `secrets/shodan.yaml`; the hevi.live decision key is only for the sync timer.
 
 ## Operations
 
