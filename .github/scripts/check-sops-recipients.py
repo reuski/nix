@@ -79,6 +79,8 @@ def actual(path):
                 raise ValueError(f"expected encrypted field at line {number}")
             payload += 1
             continue
+        if line and not line[0].isspace():
+            raise ValueError(f"unexpected field after SOPS metadata at line {number}")
         m = re.search(r"recipient:\s*(age1[0-9a-z]+)", line)
         if m:
             keys.add(m.group(1))
@@ -91,6 +93,9 @@ def main():
     with open(RULES) as f:
         rules_text = f.read()
     files = sorted(glob.glob(SECRETS))
+    if len(files) != len(os.listdir(os.path.dirname(SECRETS))):
+        print("FAIL only top-level YAML files are allowed in secrets/")
+        return 1
     rules = re.findall(r"^\s*- path_regex: (\S+)", rules_text, re.MULTILINE)
     if not files or not rules:
         print("FAIL missing secret files or creation rules")
