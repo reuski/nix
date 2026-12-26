@@ -1,10 +1,10 @@
 { inputs, ... }:
 {
   flake.modules.darwin.homebrew =
-    { config, ... }:
+    { config, pkgs, ... }:
     let
       brew = "${config.homebrew.prefix}/bin/brew";
-      runAsUser = "/usr/bin/sudo --preserve-env=PATH --user=${config.homebrew.user} --set-home";
+      home = config.users.users.${config.homebrew.user}.home;
     in
     {
       imports = [ inputs.nix-homebrew.darwinModules.nix-homebrew ];
@@ -18,27 +18,24 @@
         enable = true;
         greedyCasks = true;
         global.autoUpdate = false;
-        onActivation = {
-          cleanup = "uninstall";
-        };
+        onActivation.cleanup = "uninstall";
       };
 
       launchd.daemons.homebrew-upgrade = {
-        script = ''
-          set -eu
-          ${runAsUser} ${brew} update
-          ${runAsUser} ${brew} upgrade --greedy
-        '';
+        environment = {
+          HOME = home;
+          HOMEBREW_NO_AUTO_UPDATE = "1";
+          HOMEBREW_CURLRC = toString (pkgs.writeText "brew-upgrade.curlrc" "retry-all-errors\n");
+        };
+        script = "${brew} update && exec ${brew} upgrade --greedy";
         serviceConfig = {
-          RunAtLoad = false;
-          StartCalendarInterval = [
-            {
-              Hour = 5;
-              Minute = 0;
-            }
-          ];
-          StandardOutPath = "/var/log/homebrew-upgrade.log";
-          StandardErrorPath = "/var/log/homebrew-upgrade.err.log";
+          UserName = config.homebrew.user;
+          StartCalendarInterval = {
+            Hour = 5;
+            Minute = 0;
+          };
+          StandardOutPath = "${home}/Library/Logs/homebrew-upgrade.log";
+          StandardErrorPath = "${home}/Library/Logs/homebrew-upgrade.err.log";
           Nice = 19;
           LowPriorityIO = true;
           ProcessType = "Background";

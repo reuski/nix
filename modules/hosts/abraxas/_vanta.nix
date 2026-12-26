@@ -7,4 +7,14 @@
     KeepAlive = true;
     StandardErrorPath = "/var/log/vanta_stderr.log";
   };
+
+  launchd.user.agents.vanta-monitor.serviceConfig = {
+    LimitLoadToSessionType = "Aqua";
+    ProgramArguments = [
+      "/usr/bin/open"
+      "-g"
+      "/usr/local/vanta/Vanta Device Monitor.app"
+    ];
+    RunAtLoad = true;
+  };
 }
