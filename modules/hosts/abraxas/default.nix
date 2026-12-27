@@ -40,9 +40,9 @@ in
             cache-type-v = "f16";
             ctx-checkpoints = 8;
           };
-          clef = {
-            hf = "ggml-org/Clef-Flash-GGUF:Q8_0";
-            mmproj-url = "https://huggingface.co/ggml-org/Clef-Flash-GGUF/resolve/main/mmproj-Clef-Flash-Q8_0.gguf";
+          decision = {
+            hf-repo = "ggml-org/vllm-d3-GGUF:Q8_0";
+            image-max-tokens = 1024;
             ctx-size = 8192;
             batch-size = 8192;
             ubatch-size = 8192;
