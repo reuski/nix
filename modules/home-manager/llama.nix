@@ -293,6 +293,20 @@
 
       config = {
         llama.defaults.parallel = lib.mkDefault 1;
+        llama.models.local = lib.mapAttrs (_: lib.mkDefault) {
+          hf-repo = "unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q4_K_XL";
+          ctx-size = 262144;
+          cache-ram = 0;
+          flash-attn = "on";
+          temp = 1;
+          top-p = 0.95;
+          top-k = 64;
+          min-p = 0;
+          reasoning-effort = "high";
+          spec-type = "draft-dflash2";
+          spec-draft-n-max = 7;
+          spec-draft-sampling = "probabilistic";
+        };
         home.packages = [ llama ];
         home.sessionVariables.LLAMA_BASE_URL = "http://${cfg.host}:${toString cfg.port}";
       };

@@ -35,16 +35,10 @@ in
 
         llama.models = {
           local = {
-            hf-repo = "unsloth/Inkling-2-Mini-GGUF:UD-Q8_K_XL";
-            mmproj-url = "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/main/mmproj-F16.gguf";
-            ctx-size = 65536;
-            cache-ram = 0;
-            temp = 1;
-            top-p = 1;
-            top-k = 0;
-            min-p = 0;
-            spec-type = "draft-dspark";
-            spec-draft-n-max = 3;
+            hf-repo = "unsloth/Muse-Glimmer-1.5-30B-GGUF:UD-Q6_K_XL";
+            cache-type-k = "f16";
+            cache-type-v = "f16";
+            ctx-checkpoints = 8;
           };
           clef = {
             hf = "ggml-org/Clef-Flash-GGUF:Q8_0";
