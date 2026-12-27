@@ -56,6 +56,8 @@
             "-DCMAKE_OSX_DEPLOYMENT_TARGET=${pkgs.stdenv.hostPlatform.darwinMinVersion}"
             "-DCMAKE_C_COMPILER=/usr/bin/clang"
             "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"
+            "-DCMAKE_C_COMPILER_LAUNCHER=sccache"
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=sccache"
           ]
         else
           [
