@@ -1,35 +1,36 @@
-{ ... }:
 {
   flake.modules.nixos.locale =
-    { config, pkgs, ... }:
     {
-      time.timeZone = config.profile.timeZone;
-
-      i18n.defaultLocale = config.profile.locale.default;
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      regional = "fi_FI.UTF-8";
+    in
+    {
+      i18n.defaultLocale = "en_US.UTF-8";
       i18n.extraLocaleSettings = {
-        LC_TIME = config.profile.locale.regional;
-        LC_MEASUREMENT = config.profile.locale.regional;
-        LC_MONETARY = config.profile.locale.regional;
-        LC_PAPER = config.profile.locale.regional;
-        LC_NUMERIC = config.profile.locale.regional;
+        LC_TIME = regional;
+        LC_MEASUREMENT = regional;
+        LC_MONETARY = regional;
+        LC_PAPER = regional;
+        LC_NUMERIC = regional;
       };
-
       i18n.supportedLocales = [
-        "${config.profile.locale.default}/UTF-8"
-        "${config.profile.locale.regional}/UTF-8"
+        "${config.i18n.defaultLocale}/UTF-8"
+        "${regional}/UTF-8"
       ];
 
       services.xserver.xkb = {
-        inherit (config.profile.keyboard)
-          layout
-          variant
-          model
-          options
-          ;
+        model = lib.mkDefault "pc105";
+        options = lib.mkDefault "";
+        variant = lib.mkDefault "altgr-intl";
       };
 
       console = {
-        keyMap = config.profile.keyboard.layout;
+        keyMap = config.services.xserver.xkb.layout;
         font = "${pkgs.terminus_font}/share/consolefonts/ter-v24n.psf.gz";
       };
     };

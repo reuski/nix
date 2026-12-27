@@ -5,6 +5,7 @@
 }:
 let
   inherit (lib) optionalAttrs;
+  ntfy = config.services.ntfy-sh.settings;
 
   card =
     key:
@@ -169,19 +170,19 @@ in
         kind = "attic";
         checkPath = "/ukko/nix-cache-info";
         urlPath = "/ukko";
-        stamp = "/var/lib/heimdash/attic-primed";
+        stamp = config.deploy.stampPath;
       })
       {
         name = "Backup";
         url = "https://drive.filen.io";
         kind = "backup";
-        stamp = "/var/lib/heimdash/backup-stamp";
+        stamp = config.backup.stampPath;
       }
       {
         name = "ntfy";
-        url = "https://ntfy.home.reuski.dev";
-        check = "http://127.0.0.1:2586/v1/health";
-        api = "http://127.0.0.1:2586/updates,alerts";
+        url = ntfy.base-url;
+        check = "http://${ntfy.listen-http}/v1/health";
+        api = "http://${ntfy.listen-http}/updates,alerts";
         kind = "ntfy";
       }
     ];

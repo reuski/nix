@@ -42,7 +42,7 @@ async function rexSession(p: Params, config: Config, signal?: AbortSignal): Prom
   if (p.rexSession) {
     let found = false;
     try { found = (await rex(config, ["list", "--json"], signal)).sessions.some((s: {session_id: string}) => s.session_id === p.rexSession); }
-    catch { /* An explicit target must be verified, not replaced. */ }
+    catch {}
     if (!found) throw new Error("Requested Rex session is not available");
     return p.rexSession;
   }
@@ -50,7 +50,7 @@ async function rexSession(p: Params, config: Config, signal?: AbortSignal): Prom
     try {
       const pane = await rex(config, ["whoami", "--json"], signal);
       if (pane.block_id === process.env.REX_BLOCK && typeof pane.session_id === "string") return pane.session_id;
-    } catch { /* Auto uses detached; explicit supervision uses a manual command. */ }
+    } catch {}
   }
 }
 function resourceArgs(p: Params, agentDir: string) {
@@ -60,7 +60,7 @@ function resourceArgs(p: Params, agentDir: string) {
   const skill = name ? join(agentDir, "skills", name, "SKILL.md") : null;
   const web = !!p.resources?.web, codemode = web || !!p.resources?.codemode;
   function installed(file: string) {
-    try { accessSync(file, constants.R_OK); if (statSync(file).isFile()) return file; } catch { /* below */ }
+    try { accessSync(file, constants.R_OK); if (statSync(file).isFile()) return file; } catch {}
     throw new Error(`Requested resource is not installed or readable: ${file}`);
   }
   if (skill) args.push("--skill", installed(skill));
@@ -158,7 +158,6 @@ export function createDelegateTool(pi: ExtensionAPI, config: Config) {
         const command = ["sh", ...args].map(shellQuote).join(" ");
         return result("start", `Prepared ${handle.id}; not started. Run in your terminal:\n${command}\n${scope}`, { started: false, run: { ...info(), started: false, command } });
       }
-      // A timed-out Rex request may already have launched the runner.
       writeFileSync(join(handle.dir, "dispatch"), target ? "rex\n" : "detached\n", { mode: 0o600 });
       let tab;
       if (target) {

@@ -96,12 +96,8 @@
     mumble
     (reaper.override { jackLibrary = config.services.pipewire.package.jack; })
     config.services.pipewire.package.jack
-    (reaper-sws-extension.overrideAttrs (old: {
-      cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_CXX_STANDARD=17" ];
-    }))
-    (reaper-reapack-extension.overrideAttrs (old: {
-      cmakeFlags = old.cmakeFlags ++ [ "-DCMAKE_CXX_STANDARD=17" ];
-    }))
+    reaper-sws-extension
+    reaper-reapack-extension
     yabridge
     yabridgectl
     qpwgraph

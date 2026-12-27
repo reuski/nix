@@ -7,30 +7,11 @@ in
     { config, ... }:
     {
       imports = [
-        nixos.base
-        nixos.boot
-        nixos.metal
-        nixos.networkmanager
-        nixos.users
-        nixos.audio
-        nixos.fonts
-        nixos.plasma
         nixos.workstation
+        nixos.metal
+        nixos.plasma
       ];
 
-      home-manager.users.${config.profile.username} = {
-        imports = [ homeManager.desktop ];
-        profile = config.profile;
-      };
+      home-manager.users.${config.profile.username}.imports = [ homeManager.plasma ];
     };
-
-  flake.modules.homeManager.desktop = {
-    imports = [
-      homeManager.base
-      homeManager.packages
-      homeManager.xdg
-      homeManager.wallpaper
-      homeManager.plasma
-    ];
-  };
 }

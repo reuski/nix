@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.jellyfin =
     {
@@ -13,8 +12,6 @@
       inherit (lib)
         concatLists
         genAttrs
-        mkEnableOption
-        mkIf
         mkOption
         types
         unique
@@ -91,6 +88,7 @@
         umask 077
         tmp=$(mktemp -d)
         trap 'rm -rf "$tmp"' EXIT
+        printf 'Authorization: %s\n' "$auth_header" > "$tmp/header"
 
         if [ -z "$password" ]; then
           printf 'Jellyfin admin password is empty\n' >&2
@@ -103,7 +101,7 @@
           shift
           if code=$(curl --fail --silent --connect-timeout 5 --max-time 30 \
             --output "$tmp/response" --write-out '%{http_code}' \
-            -H 'Content-Type: application/json' -H "Authorization: $auth_header" "$@"); then
+            -H 'Content-Type: application/json' -H "@$tmp/header" "$@"); then
             cat "$tmp/response"
             return
           else
@@ -134,19 +132,19 @@
         fi
         if [ "$wizard_completed" = false ]; then
           request startup-config -X POST "$base/Startup/Configuration" --data '{"UICulture":"en-US","MetadataCountryCode":"FI","PreferredMetadataLanguage":"en"}' >/dev/null
-          jq -nc --arg name "$admin" --arg password "$password" '{Name:$name, Password:$password}' \
+          printf '%s' "$password" | jq -Rsc --arg name "$admin" '{Name:$name, Password:.}' \
             | request startup-user -X POST "$base/Startup/User" --data-binary @- >/dev/null
           request startup-remote-access -X POST "$base/Startup/RemoteAccess" --data '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}' >/dev/null
           request startup-complete -X POST "$base/Startup/Complete" --data '{}' >/dev/null
         fi
 
-        jq -nc --arg username "$admin" --arg password "$password" '{Username:$username, Pw:$password}' \
+        printf '%s' "$password" | jq -Rsc --arg name "$admin" '{Username:$name, Pw:.}' \
           | request login -X POST "$base/Users/AuthenticateByName" --data-binary @- > "$tmp/auth.json"
         if ! token=$(jq -er '.AccessToken | strings | select(length > 0)' "$tmp/auth.json" 2>/dev/null); then
           printf 'Jellyfin authentication did not return a token\n' >&2
           exit 1
         fi
-        auth_header="$auth_header, Token=\"$token\""
+        printf 'Authorization: %s, Token="%s"\n' "$auth_header" "$token" > "$tmp/header"
 
         request system-config "$base/System/Configuration" \
           | jq -f ${systemFilter} \
@@ -184,17 +182,12 @@
     in
     {
       options.jellyfin = {
-        enable = mkEnableOption "Jellyfin";
-        openFirewall = mkOption {
-          type = types.bool;
-          default = false;
-        };
         admin = {
           name = mkOption {
             type = types.str;
             default = config.profile.username;
           };
-          passwordFile = mkOption { type = types.str; };
+          passwordFile = mkOption { type = types.externalPath; };
         };
         libraries = mkOption {
           type = types.listOf libraryType;
@@ -202,7 +195,7 @@
         };
       };
 
-      config = mkIf cfg.enable {
+      config = {
         assertions = [
           {
             assertion = builtins.length libraryNames == builtins.length (unique libraryNames);
@@ -213,7 +206,6 @@
         services.jellyfin = {
           enable = true;
           group = mediaGroup;
-          openFirewall = cfg.openFirewall;
         };
 
         proxy.services.jellyfin.port = 8096;

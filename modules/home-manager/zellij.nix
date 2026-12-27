@@ -1,14 +1,14 @@
-{ ... }:
 {
   flake.modules.homeManager.zellij =
     {
       config,
       lib,
+      osConfig,
       pkgs,
       ...
     }:
     let
-      gruvbox = config.profile.colors.gruvbox;
+      gruvbox = import ./_gruvbox.nix;
       dataDir = "${config.xdg.dataHome}/zellij";
     in
     {
@@ -105,7 +105,7 @@
 
                 datetime          "#[fg=$gray]{format}"
                 datetime_format   "%H:%M"
-                datetime_timezone "${config.profile.timeZone}"
+                datetime_timezone "${osConfig.time.timeZone}"
             }
         }
 

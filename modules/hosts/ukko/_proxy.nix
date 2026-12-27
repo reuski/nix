@@ -1,63 +1,49 @@
-{ config, ... }:
-let
-  actual = config.proxy.services.actual;
-  acme = config.security.acme.certs.${config.proxy.domain};
-in
+{ config, lib, ... }:
 {
-  tailnet.services = {
-    hass.port = 8123;
-    audiobookshelf.port = 8000;
-    jellyfin.port = 8096;
-    linkding.port = config.services.linkding.port;
-    degoog.port = config.proxy.services.degoog.port;
-    vaultwarden.port = 8222;
-    navidrome.port = 4533;
-    trek = {
-      port = 3002;
-      https = 8443;
-    };
-    ntfy = {
-      port = 2586;
-      https = 2587;
-    };
-  };
+  tailnet.services =
+    lib.mapAttrs
+      (
+        name: settings:
+        {
+          inherit (config.proxy.services.${name}) host port;
+        }
+        // settings
+      )
+      {
+        attic = { };
+        audiobookshelf = { };
+        degoog = { };
+        hass = { };
+        jellyfin = { };
+        linkding = { };
+        navidrome = { };
+        ntfy.https = 2587;
+        trek.https = 8443;
+        vaultwarden = { };
+      };
 
   proxy = {
     domain = "home.reuski.dev";
-    dnsEnvironmentFile = config.sops.templates."acme-cloudflare-env".path;
     services = {
       actual = {
         domain = "actual.reuski.dev";
         port = config.services.actual.settings.port;
         public = true;
       };
-      attic.port = 8090;
-      skaldi = {
-        port = 8083;
-        tailnet = false;
-      };
+      skaldi.tailnet = false;
       degoog.accessLog = false;
-      jellyfin = {
-        port = 8096;
-        frameOptions = null;
-      };
+      jellyfin.frameOptions = null;
       linkding.port = config.services.linkding.port;
       ntfy.port = 2586;
-      vaultwarden.port = 8222;
-      heimdash.domain = "home.reuski.dev";
+      heimdash.domain = config.proxy.domain;
     };
   };
 
   security.acme.certs.${config.proxy.domain} = {
+    dnsProvider = "cloudflare";
     dnsResolver = "1.1.1.1:53";
-    extraDomainNames = [ actual.domain ];
+    environmentFile = config.sops.templates."acme-cloudflare-env".path;
   };
 
-  services.caddy = {
-    globalConfig = "grace_period 1m";
-    virtualHosts.${actual.domain}.extraConfig = ''
-      tls ${acme.directory}/fullchain.pem ${acme.directory}/key.pem
-      reverse_proxy ${actual.host}:${toString actual.port}
-    '';
-  };
+  services.caddy.globalConfig = "grace_period 1m";
 }

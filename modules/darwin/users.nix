@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.darwin.users =
     { config, lib, ... }:
@@ -10,7 +9,7 @@
     {
       users.users.${user} = {
         name = user;
-        home = config.profile.homeDirectory;
+        home = userRecord;
         shell = fish;
       };
 

@@ -1,8 +1,8 @@
-{ config, lib, ... }:
+{ config, ... }:
 let
   localAddress = "192.168.1.11";
   publicDomains = [
-    "actual.reuski.dev"
+    config.proxy.services.actual.domain
     "valheim.reuski.dev"
     "mumble.reuski.dev"
   ];
@@ -16,8 +16,8 @@ in
     allowedUDPPorts = [ 53 ];
   };
 
-  services.resolved.enable = lib.mkForce false;
-  networking.resolvconf.enable = lib.mkForce false;
+  services.resolved.enable = false;
+  networking.resolvconf.enable = false;
   environment.etc."resolv.conf".text = ''
     search ${tailnetDomain}
     nameserver 127.0.0.1
@@ -63,22 +63,22 @@ in
         safe_search.enabled = false;
         rewrites = [
           {
-            domain = "home.reuski.dev";
+            domain = config.proxy.domain;
             answer = localAddress;
             enabled = true;
           }
           {
-            domain = "*.home.reuski.dev";
+            domain = "*.${config.proxy.domain}";
             answer = localAddress;
             enabled = true;
           }
           {
-            domain = "router.home.reuski.dev";
+            domain = "router.${config.proxy.domain}";
             answer = "192.168.1.1";
             enabled = true;
           }
           {
-            domain = "wifi.home.reuski.dev";
+            domain = "wifi.${config.proxy.domain}";
             answer = "192.168.1.2";
             enabled = true;
           }

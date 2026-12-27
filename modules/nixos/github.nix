@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.github =
     {
@@ -29,14 +28,19 @@
           hostNames = [ "github.com" ];
           publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
         };
-        extraConfig = lib.concatMapStringsSep "\n" (repo: ''
-          Host github-${repo}
-            HostName github.com
-            BatchMode yes
-            StrictHostKeyChecking yes
-            IdentitiesOnly yes
-            IdentityFile ${config.sops.secrets."ssh/github-${repo}".path}
-        '') repos;
+        hosts = builtins.listToAttrs (
+          lib.imap1 (
+            order: repo:
+            lib.nameValuePair "github-${repo}" {
+              inherit order;
+              HostName = "github.com";
+              BatchMode = true;
+              StrictHostKeyChecking = true;
+              IdentitiesOnly = true;
+              IdentityFile = config.sops.secrets."ssh/github-${repo}".path;
+            }
+          ) repos
+        );
       };
     };
 }

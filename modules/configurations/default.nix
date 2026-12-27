@@ -6,39 +6,25 @@
 }:
 let
   mkConfigurations =
-    build: hmModule: hosts:
+    build:
     lib.mapAttrs (
       name: host:
       build {
         modules = [
-          hmModule
-          {
-            networking.hostName = lib.mkDefault name;
-            home-manager = {
-              useGlobalPkgs = true;
-              useUserPackages = true;
-              backupFileExtension = "backup";
-            };
-          }
+          { networking.hostName = name; }
           host
         ];
       }
-    ) hosts;
+    );
 
-  mkChecks =
-    class:
-    lib.foldlAttrs (
-      checks: name: host:
-      let
-        inherit (host.config.nixpkgs.hostPlatform) system;
-      in
-      checks
-      // {
-        ${system} = (checks.${system} or { }) // {
-          "${class}-${name}" = host.config.system.build.toplevel;
-        };
+  hostChecks =
+    system: class:
+    lib.concatMapAttrs (
+      name: host:
+      lib.optionalAttrs (host.config.nixpkgs.hostPlatform.system == system) {
+        "${class}-${name}" = host.config.system.build.toplevel;
       }
-    ) { };
+    );
 in
 {
   options.configurations = lib.genAttrs [ "nixos" "darwin" ] (
@@ -50,16 +36,16 @@ in
     }
   );
 
-  config.flake = {
-    nixosConfigurations =
-      mkConfigurations inputs.nixpkgs.lib.nixosSystem inputs.home-manager.nixosModules.home-manager
-        config.configurations.nixos;
-    darwinConfigurations =
-      mkConfigurations inputs.darwin.lib.darwinSystem inputs.home-manager.darwinModules.home-manager
-        config.configurations.darwin;
+  config = {
+    flake = {
+      nixosConfigurations = mkConfigurations inputs.nixpkgs.lib.nixosSystem config.configurations.nixos;
+      darwinConfigurations = mkConfigurations inputs.darwin.lib.darwinSystem config.configurations.darwin;
+    };
 
-    checks = lib.recursiveUpdate (mkChecks "nixos" config.flake.nixosConfigurations) (
-      mkChecks "darwin" config.flake.darwinConfigurations
-    );
+    perSystem = { system, ... }: {
+      checks =
+        hostChecks system "nixos" config.flake.nixosConfigurations
+        // hostChecks system "darwin" config.flake.darwinConfigurations;
+    };
   };
 }

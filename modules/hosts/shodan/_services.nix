@@ -55,9 +55,12 @@
     wants = [ "network-online.target" ];
     serviceConfig = {
       Type = "oneshot";
-      User = config.web.user;
-      Group = config.web.group;
-      StateDirectory = "web/hevi-live";
+      inherit (config.systemd.services.web-hevi-live.serviceConfig)
+        User
+        Group
+        StateDirectory
+        StateDirectoryMode
+        ;
       WorkingDirectory = "/var/lib/web/hevi-live";
       Environment = "HOME=/var/lib/web/hevi-live";
       EnvironmentFile = "-${config.sops.templates."hevi-live-decision-env".path}";

@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.homeManager.sorvi =
     { config, pkgs, ... }:

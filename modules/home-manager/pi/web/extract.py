@@ -16,7 +16,6 @@ def fail(message: str, code: int) -> None:
 
 
 def absolutize_links(document, final_url: str) -> None:
-    # Trafilatura otherwise resolves relative links against the origin.
     base_url = final_url
     base_hrefs = document.xpath("//base[@href]/@href")
     if base_hrefs:
@@ -36,7 +35,6 @@ def main() -> int:
     if len(raw) > MAX_INPUT_BYTES:
         fail(f"html input exceeded {MAX_INPUT_BYTES} bytes", 1)
 
-    # Prevent stale HTML/XML metadata from re-decoding the detected text.
     parser = lxml_html.HTMLParser(encoding="utf-8")
     try:
         html = decode_file(raw, max_size=MAX_INPUT_BYTES)

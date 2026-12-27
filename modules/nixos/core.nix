@@ -1,9 +1,7 @@
-{ ... }:
 {
   flake.modules.nixos.core =
-    { config, pkgs, ... }:
+    { config, lib, ... }:
     {
-      boot.kernelPackages = pkgs.linuxPackages_latest;
       boot.tmp.cleanOnBoot = true;
 
       zramSwap = {
@@ -14,7 +12,7 @@
 
       systemd.oomd.enable = true;
 
-      services.fstrim.enable = true;
+      services.fstrim.enable = lib.mkDefault true;
       services.timesyncd.enable = true;
 
       services.journald.settings.Journal = {
@@ -31,7 +29,6 @@
       users.users.${config.profile.username} = {
         isNormalUser = true;
         description = config.profile.fullName;
-        home = config.profile.homeDirectory;
         extraGroups = [ "wheel" ];
       };
 

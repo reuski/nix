@@ -8,7 +8,7 @@
   services.skaldi.settings.opensubsonic = {
     enabled = true;
     library_id = "navidrome";
-    base_url = "http://127.0.0.1:4533";
+    base_url = "http://127.0.0.1:${toString config.services.navidrome.settings.Port}";
     username = "admin";
     token_file = "/run/credentials/skaldi.service/opensubsonic-token";
   };

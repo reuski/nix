@@ -1,4 +1,3 @@
-{ ... }:
 {
   launchd.daemons.vanta.serviceConfig = {
     Label = "com.vanta.metalauncher";

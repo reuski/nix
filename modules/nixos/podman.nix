@@ -1,10 +1,21 @@
 { inputs, ... }:
 {
   flake.modules.nixos.podman =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       imports = [ inputs.quadlet-nix.nixosModules.quadlet ];
 
-      virtualisation.quadlet.autoUpdate.enable = lib.mkDefault true;
+      options.virtualisation.quadlet.containers = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            config.containerConfig = {
+              autoUpdate = lib.mkDefault "registry";
+              environments.TZ = lib.mkDefault config.time.timeZone;
+            };
+          }
+        );
+      };
+
+      config.virtualisation.quadlet.autoUpdate.enable = true;
     };
 }

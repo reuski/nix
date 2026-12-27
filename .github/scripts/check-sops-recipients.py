@@ -1,139 +1,115 @@
-#!/usr/bin/env python3
-"""Check encrypted payload shape and recipient sets without decryption.
-
-Compare embedded recipients against the matching .sops.yaml creation rule.
-Catches under-rekeyed (stale) and over-scoped recipient drift without any
-private key material.
-
-Pure stdlib: `.sops.yaml` anchor aliases and sops metadata are regular and
-owned by this repo, so a tolerant line parser suffices (no YAML dependency).
-"""
-import glob
-import os
 import re
 import sys
+from pathlib import Path
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-RULES = os.path.join(ROOT, ".sops.yaml")
-SECRETS = os.path.join(ROOT, "secrets", "*.yaml")
-AGE = re.compile(r"age1[0-9a-z]+")
+import yaml
 
-
-def load_anchors(text):
-    """Map `&name` -> age key, from the top-level `keys:` list."""
-    anchors = {}
-    for m in re.finditer(r"&(\S+)\s+(age1[0-9a-z]+)", text):
-        anchors[m.group(1)] = m.group(2)
-    return anchors
-
-
-def resolve(token, anchors):
-    """A `*name` alias resolves to its age key; bare age keys pass through."""
-    if token.startswith("*"):
-        return anchors.get(token[1:], token)
-    if AGE.fullmatch(token):
-        return token
-    return None
+ROOT = Path(__file__).resolve().parents[2]
+AGE = re.compile(r"age1[a-z0-9]{58}")
+CIPHER = re.compile(
+    r"ENC\[AES256_GCM,data:[A-Za-z0-9+/=]+,iv:[A-Za-z0-9+/=]+,tag:[A-Za-z0-9+/=]+,type:\w+\]"
+)
+ARMOR = re.compile(
+    r"-----BEGIN AGE ENCRYPTED FILE-----\n[A-Za-z0-9+/=\n]+-----END AGE ENCRYPTED FILE-----\n?"
+)
+WORKSTATION_FILES = {"admin.yaml", "env.yaml", "ssh.yaml"}
 
 
-def expected(path, text):
-    """Return (set_of_recipients, matched_regex) for a secret file path."""
-    rel = os.path.relpath(path, ROOT)
-    anchors = load_anchors(text)
-    cr = re.search(r"^creation_rules:\s*\n(.*)", text, re.DOTALL)
-    body = cr.group(1) if cr else text
-    marks = [m.start() for m in re.finditer(r"^\s*-\s+path_regex:\s*", body, re.MULTILINE)]
-    marks.append(len(body))
-    for i in range(len(marks) - 1):
-        chunk = body[marks[i] : marks[i + 1]]
-        rm = re.search(r"path_regex:\s*['\"]?(.+?)['\"]?\s*$", chunk, re.MULTILINE)
-        if not rm:
-            continue
-        regex = rm.group(1).strip()
-        if not re.search(regex, rel):
-            continue
-        keys = set()
-        for tok in re.findall(r"(\*[A-Za-z0-9_-]+|age1[0-9a-z]+)", chunk):
-            r = resolve(tok, anchors)
-            if r:
-                keys.add(r)
-        return keys, regex
-    return None, None
+class Invalid(Exception):
+    pass
 
 
-def actual(path):
-    """Recipient set embedded in a sops file's `sops.age[]` metadata."""
-    with open(path) as f:
-        lines = f.read().splitlines()
-    in_sops = False
+class Loader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        result = super().construct_mapping(node, deep)
+        if len(result) != len(node.value):
+            raise Invalid("duplicate YAML key")
+        return result
+
+
+def encrypted(value):
+    if isinstance(value, (dict, list)):
+        items = value.values() if isinstance(value, dict) else value
+        return bool(value) and all(map(encrypted, items))
+    return isinstance(value, str) and CIPHER.fullmatch(value)
+
+
+def recipients(path):
+    data = yaml.load(path.read_text(), Loader=Loader)
+    meta = data.pop("sops")
+    if not encrypted(data) or not CIPHER.fullmatch(meta["mac"]):
+        raise Invalid("empty or unencrypted field")
+    if (
+        set(meta) != {"age", "mac", "version", "lastmodified", "unencrypted_suffix"}
+        or meta["unencrypted_suffix"] != "_unencrypted"
+        or not re.fullmatch(r"\d+\.\d+\.\d+", meta["version"])
+        or not re.fullmatch(r"[\dT:+.Z-]+", meta["lastmodified"])
+    ):
+        raise Invalid("unexpected SOPS metadata or recipient type")
     keys = set()
-    payload = 0
-    for number, line in enumerate(lines, 1):
-        if re.match(r"^sops:\s*$", line):
-            in_sops = True
-            continue
-        if not in_sops:
-            if not line.strip() or re.fullmatch(r"\s*[^:]+:\s*", line):
-                continue
-            if not re.fullmatch(r"\s*[^:]+:\s+ENC\[AES256_GCM,.+\]", line):
-                raise ValueError(f"expected encrypted field at line {number}")
-            payload += 1
-            continue
-        if line and not line[0].isspace():
-            raise ValueError(f"unexpected field after SOPS metadata at line {number}")
-        m = re.search(r"recipient:\s*(age1[0-9a-z]+)", line)
-        if m:
-            keys.add(m.group(1))
-    if not payload or not keys:
-        raise ValueError("missing encrypted fields or age recipients")
+    for entry in meta["age"]:
+        if set(entry) != {"recipient", "enc"} or not ARMOR.fullmatch(entry["enc"]):
+            raise Invalid("invalid age envelope")
+        key = entry["recipient"]
+        if not AGE.fullmatch(key) or key in keys:
+            raise Invalid("invalid or duplicate recipient")
+        keys.add(key)
     return keys
 
 
 def main():
-    with open(RULES) as f:
-        rules_text = f.read()
-    files = sorted(glob.glob(SECRETS))
-    if len(files) != len(os.listdir(os.path.dirname(SECRETS))):
-        print("FAIL only top-level YAML files are allowed in secrets/")
-        return 1
-    rules = re.findall(r"^\s*- path_regex: (\S+)", rules_text, re.MULTILINE)
-    if not files or not rules:
-        print("FAIL missing secret files or creation rules")
-        return 1
-    errors = 0
-    for regex in rules:
-        if not any(re.search(regex, os.path.relpath(f, ROOT)) for f in files):
-            print(f"FAIL no secret file matches {regex}")
-            errors += 1
-    for f in files:
-        rel = os.path.relpath(f, ROOT)
-        exp, regex = expected(f, rules_text)
-        if exp is None:
-            print(f"FAIL {rel}: no creation_rule matches")
-            errors += 1
-            continue
-        try:
-            act = actual(f)
-        except ValueError as error:
-            print(f"FAIL {rel}: {error}")
-            errors += 1
-            continue
-        if act != exp:
-            missing, extra = exp - act, act - exp
-            print(f"FAIL {rel}: recipient mismatch (rule `{regex}`)")
-            if missing:
-                print(f"  missing: {sorted(missing)}")
-            if extra:
-                print(f"  extra:   {sorted(extra)}")
-            errors += 1
-        else:
-            print(f"ok   {rel} ({len(act)} recipients)")
-    if errors:
-        print(f"\n{errors} SOPS check(s) failed")
-        return 1
-    print("\nall recipient sets match .sops.yaml")
-    return 0
+    source = (ROOT / ".sops.yaml").read_text()
+    rules = yaml.load(source, Loader=Loader)["creation_rules"]
+    keys = {
+        e.anchor: e.value
+        for e in yaml.parse(source)
+        if isinstance(e, yaml.ScalarEvent) and e.anchor
+    }
+    admins = {keys[name] for name in ("abraxas", "hiisi", "sampo", "admin")}
+    if len(set(keys.values())) != len(keys):
+        raise Invalid("age recipients must be distinct")
+
+    paths = sorted((ROOT / "secrets").iterdir())
+    if not WORKSTATION_FILES <= {p.name for p in paths}:
+        raise Invalid("missing workstation secrets")
+    used = set()
+    for path in paths:
+        rel = path.relative_to(ROOT).as_posix()
+        print(f"checking {rel}", flush=True)
+        if path.is_symlink() or not path.is_file() or path.suffix != ".yaml":
+            raise Invalid("only regular YAML files are allowed in secrets/")
+        matches = [rule for rule in rules if re.search(rule["path_regex"], rel)]
+        if len(matches) != 1:
+            raise Invalid(f"{rel} must match exactly one creation rule")
+        rule = matches[0]
+        used.add(rule["path_regex"])
+        (group,) = rule["key_groups"]
+        expected = set(group["age"])
+        if set(group) != {"age"} or keys["admin"] not in expected:
+            raise Invalid(f"{rel} requires an age-only group with admin access")
+        if len(expected) != len(group["age"]):
+            raise Invalid(f"{rel} has duplicate recipients in .sops.yaml")
+        if path.name in WORKSTATION_FILES and expected != admins:
+            raise Invalid(f"{rel} requires all three workstations and admin")
+        if recipients(path) != expected:
+            raise Invalid(f"{rel} recipients differ from .sops.yaml")
+    if len(used) != len(rules):
+        raise Invalid("unused SOPS creation rule")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        main()
+    except Invalid as error:
+        sys.exit(f"FAIL {error}")
+    except (
+        yaml.YAMLError,
+        OSError,
+        re.error,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        RecursionError,
+    ):
+        sys.exit("FAIL invalid SOPS configuration or encrypted YAML")

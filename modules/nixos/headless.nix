@@ -1,16 +1,7 @@
-{ ... }:
 {
   flake.modules.nixos.headless =
-    { lib, pkgs, ... }:
-    let
-      xtermGhosttyTerminfo = pkgs.runCommand "xterm-ghostty-terminfo" { } ''
-        mkdir -p $out/share/terminfo/x
-        ln -s ${pkgs.ncurses}/share/terminfo/g/ghostty $out/share/terminfo/x/xterm-ghostty
-      '';
-    in
+    { pkgs, ... }:
     {
-      boot.kernelPackages = lib.mkForce pkgs.linuxPackages;
-
       documentation.enable = false;
       programs.command-not-found.enable = false;
       programs.nano.enable = false;
@@ -32,7 +23,7 @@
         jq
         lsof
         ncurses
-        xtermGhosttyTerminfo
+        ghostty.terminfo
         rsync
         tcpdump
       ];

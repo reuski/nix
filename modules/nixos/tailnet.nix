@@ -1,16 +1,9 @@
-{ ... }:
 {
   flake.modules.nixos.tailnet =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { config, lib, ... }:
     let
       cfg = config.tailnet;
       inherit (lib)
-        concatStringsSep
         getExe'
         mapAttrsToList
         mkIf
@@ -38,7 +31,7 @@
         }
       );
 
-      serveLines = mapAttrsToList (
+      serveCommands = mapAttrsToList (
         _name: service:
         "${tailscale} serve --bg --https ${toString service.https} http://${service.host}:${toString service.port}"
       ) cfg.services;
@@ -69,7 +62,7 @@
             Type = "oneshot";
             RemainAfterExit = true;
             ExecStartPre = "${tailscale} serve reset";
-            ExecStart = pkgs.writeShellScript "tailnet-serve" (concatStringsSep "\n" serveLines);
+            ExecStart = serveCommands;
             ExecStop = "${tailscale} serve reset";
             Restart = "on-failure";
             RestartSec = "1min";

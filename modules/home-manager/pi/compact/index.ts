@@ -14,7 +14,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const string = (value: unknown): string => typeof value === "string" ? value : "";
 
-// Strip terminal commands, including unterminated strings; preserve Unicode/newlines.
 function clean(text: string): string {
   return text
     .replace(/(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[\s\S]*?(?:\x07|\x1b\\|\x9c|$)/g, "")
@@ -72,7 +71,6 @@ function omissionLine(label: string, theme: Theme, width: number, color: ThemeCo
     : room > 0
       ? truncateToWidth(label, room, "") + suffix
       : truncateToWidth(suffix.trim(), width, "…");
-  // Style after truncation to preserve the native Box background.
   return theme.fg(color, clean(text));
 }
 
@@ -93,9 +91,7 @@ function callPreview(call: Record<string, unknown>, name: string, cwd: string): 
       const text = inline(summary(name, parsed, cwd));
       if (text) return text;
     }
-  } catch {
-    // Native argument previews may be truncated JSON or plain strings.
-  }
+  } catch {}
   return inline(recorded);
 }
 
@@ -195,7 +191,7 @@ function renderers(name: string): ToolRenderers {
       const callArgs = isRecord(args) ? args : {};
       return component((width) => {
         const color = context.isError ? "error" : context.isPartial ? "warning" : "success";
-        const metadata = context.state[ROW]; // renderResult has run before this closure is rendered.
+        const metadata = context.state[ROW];
         const prefix = `${theme.fg(color, "■")} ${theme.fg("toolTitle", name)} `;
         const stats = metadata?.stats ?? "";
         const suffix = stats && width > visibleWidth(prefix) + visibleWidth(stats) + 2 ? theme.fg("dim", stats) : "";
@@ -203,7 +199,6 @@ function renderers(name: string): ToolRenderers {
         const detail = inline(summary(name, callArgs, context.cwd));
         const preview = clean(truncateToWidth(detail, Math.min(Math.max(0, available), name === "bash" || name === "codemode" ? 96 : width)));
         const subject = context.isError && metadata?.error ? `${metadata.error}  ${preview}` : preview;
-        // Strip truncation resets before styling to preserve the background.
         const left = available > 0
           ? prefix + theme.fg(context.isError ? "error" : "toolOutput", clean(truncateToWidth(subject, available)))
           : theme.fg(color, clean(truncateToWidth(`■ ${name}`, width)));
@@ -213,7 +208,6 @@ function renderers(name: string): ToolRenderers {
     },
     renderResult(result, options, theme, context: Context) {
       const textOutput = result.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
-      // Pi adds native image components; don't duplicate them with fallback text.
       const images = result.content.filter((block) => block.type === "image");
       const fallback = images.length > 0 && (!getCapabilities().images || !context.showImages)
         ? images.map((block) => imageFallback(
@@ -229,7 +223,6 @@ function renderers(name: string): ToolRenderers {
       const calls: unknown[] | undefined = name === "codemode" && Array.isArray(result.details?.calls)
         ? result.details.calls
         : undefined;
-      // Provisional call IDs change on completion; expansion follows original indices.
       const indices = calls?.flatMap((call, index) =>
         isRecord(call) && inline(string(call.name)) ? [index] : []) ?? [];
       const stats = indices.length
@@ -240,7 +233,7 @@ function renderers(name: string): ToolRenderers {
       const errorText = clean(output).split("Script error:").at(-1) ?? "";
       const error = errorText.split("\n").find((line) => /error|failed|denied|not found|exit.*code|timed out/i.test(line)) ?? firstLine(errorText);
       context.state[ROW] = { stats, error: inline(error) };
-      childState(context); // Track parent transitions even while no child rows are visible.
+      childState(context);
       const shown = options.expanded ? indices : indices.slice(-4);
       const hidden = indices.length - shown.length;
       const container = new Container();
@@ -263,7 +256,6 @@ function renderers(name: string): ToolRenderers {
       if (output) container.addChild(component((width) => textLines(output, context.isError ? "error" : "toolOutput", theme, width)));
       if (diff.trim()) {
         if (!confirmed) container.addChild(component((width) => textLines("Unconfirmed/reported diff", "warning", theme, width)));
-        // Sanitize only raw input: native ANSI includes inverse word-change highlights.
         container.addChild(component((width) => styledLines(renderDiff(clean(diff)), width)));
       }
       const fullPath = string(result.details?.fullOutputPath);
@@ -283,7 +275,6 @@ class PromptEditor extends CustomEditor {
 
   override render(width: number): string[] {
     const lines = super.render(width);
-    // Replace only padding, preserving cursor and mouse geometry.
     if (width >= 5 && this.getPaddingX() >= 2 && lines[1]?.startsWith("  ")) {
       lines[1] = this.borderColor("❯") + " " + lines[1].slice(2);
     }
@@ -300,7 +291,6 @@ export default function compact(pi: ExtensionAPI): void {
     new PromptEditor(tui, theme, keybindings, { paddingX: 2, embedWorkingStatus: false });
   pi.on("session_start", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
-    // Pi resets this on reload; don't overwrite other extensions at shutdown.
     ctx.ui.setHiddenThinkingLabel("Thinking...");
     if (ctx.ui.getEditorComponent() === undefined) {
       ctx.ui.setEditorComponent(editorFactory);

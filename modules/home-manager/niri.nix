@@ -1,13 +1,14 @@
-{ ... }:
 {
   flake.modules.homeManager.niri =
     {
       config,
       lib,
+      osConfig,
       pkgs,
       ...
     }:
     let
+      gruvbox = import ./_gruvbox.nix;
       brightnessctl = lib.getExe pkgs.brightnessctl;
       ghostty = lib.getExe pkgs.ghostty;
       helium = lib.getExe pkgs.helium-browser;
@@ -32,7 +33,7 @@
           input = {
             keyboard = {
               xkb = {
-                inherit (config.profile.keyboard)
+                inherit (osConfig.services.xserver.xkb)
                   model
                   layout
                   variant
@@ -52,8 +53,8 @@
             default-column-width = { };
             focus-ring = {
               width = 2;
-              active-color = config.profile.colors.gruvbox.yellow;
-              inactive-color = config.profile.colors.gruvbox.bg1;
+              active-color = gruvbox.yellow;
+              inactive-color = gruvbox.bg1;
             };
           };
 
@@ -65,7 +66,7 @@
               spawn-at-startup = [
                 (lib.getExe pkgs.swaybg)
                 "--image"
-                "${config.wallpaper.image}"
+                (builtins.head config.wallpapers)
                 "--mode"
                 "fill"
               ];

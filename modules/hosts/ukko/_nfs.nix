@@ -1,9 +1,9 @@
-{ ... }:
+{ config, ... }:
 {
   services.nfs = {
     server = {
       enable = true;
-      exports."/srv/media"."192.168.1.40" = [
+      exports.${config.media.libraryDir}."192.168.1.40" = [
         "rw"
         "sync"
         "root_squash"
@@ -21,7 +21,7 @@
     };
   };
 
-  systemd.services.nfs-server.unitConfig.RequiresMountsFor = [ "/srv/media" ];
+  systemd.services.nfs-server.unitConfig.RequiresMountsFor = [ config.media.libraryDir ];
 
   networking.firewall.extraInputRules = ''
     ip saddr 192.168.1.40 ip daddr 192.168.1.11 tcp dport 2049 accept

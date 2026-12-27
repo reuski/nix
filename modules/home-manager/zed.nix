@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.homeManager.zed =
     {
@@ -31,7 +30,8 @@
           if command -v "$zed" >/dev/null 2>&1; then
             exec "$zed" --wait "$@"
           fi
-          exec ${lib.getExe' config.programs.vim.package "vim"} "$@"
+          exec ${lib.getExe' config.programs.vim.package "vim"} -n -i NONE \
+            -c 'set noundofile nobackup nowritebackup clipboard=' "$@"
         ''
       );
 

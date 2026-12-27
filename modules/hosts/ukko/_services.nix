@@ -11,13 +11,13 @@ let
   linkdingBackupTemp = "${linkdingBackup}.tmp";
   bandcampDir = "${config.media.libraryDir}/bandcamp";
   bandcampStateDir = "/var/lib/bandcampsync";
+  ntfy = config.proxy.services.ntfy;
+  ntfyUrl = "http://${config.services.ntfy-sh.settings.listen-http}";
 in
 {
   media.gid = 996;
 
   jellyfin = {
-    enable = true;
-    openFirewall = false;
     admin.passwordFile = config.sops.secrets."jellyfin/admin-password".path;
     libraries = [
       {
@@ -32,14 +32,12 @@ in
       }
     ];
   };
-  audiobookshelf = {
-    enable = true;
-    libraries = [ "${config.media.libraryDir}/audiobooks" ];
-  };
-  navidrome = {
-    enable = true;
-    environmentFile = config.sops.templates."navidrome-env".path;
-  };
+
+  services.navidrome.environmentFile = config.sops.templates."navidrome-env".path;
+  services.murmur.environmentFile = config.sops.templates."mumble-env".path;
+  virtualisation.quadlet.containers.degoog.containerConfig.environmentFiles = [
+    config.sops.templates."degoog-env".path
+  ];
 
   services.actual = {
     enable = true;
@@ -52,45 +50,45 @@ in
 
   services.linkding.enable = true;
 
-  maintainerr.enable = true;
-
   services.skaldi.openFirewall = false;
 
-  calibre.enable = true;
-
-  tome.enable = true;
-
   trek = {
-    enable = true;
-    url = "https://${tsHost}:8443";
+    url = "https://${tsHost}:${toString config.tailnet.services.trek.https}";
     allowedOrigins = [
-      "https://${tsHost}:8443"
-      "https://trek.home.reuski.dev"
+      config.trek.url
+      "https://${config.proxy.services.trek.domain}"
     ];
     environmentFile = config.sops.templates."trek-env".path;
   };
 
-  vaultwarden = {
-    enable = true;
-    domain = "https://${tsHost}:8222";
+  services.vaultwarden = {
+    config.DOMAIN = "https://${tsHost}:${toString config.tailnet.services.vaultwarden.https}";
     environmentFile = config.sops.templates."vaultwarden-env".path;
   };
-  servarr.enable = true;
 
-  degoog = {
-    enable = true;
-    environmentFile = config.sops.templates."degoog-env".path;
+  deploy = {
+    stampPath = "/var/lib/heimdash/attic-primed";
+    notify = "${ntfyUrl}/updates";
+    targets.shodan = "root@deploy-shodan";
+    warm = [
+      "sampo"
+      "hiisi"
+    ];
   };
 
+  alerts.ntfy = "${ntfyUrl}/alerts";
+
   backup = {
-    enable = true;
+    notify = config.alerts.ntfy;
+    stampPath = "/var/lib/heimdash/backup-stamp";
+  };
+
+  services.restic.backups.ukko = {
     repository = "rclone:filen:nixbackup/ukko";
     passwordFile = config.sops.secrets."backup/restic-password".path;
     rcloneConfigFile = config.sops.secrets."backup/rclone-conf".path;
-    notify = "http://127.0.0.1:2586/alerts";
-    stampPath = "/var/lib/heimdash/backup-stamp";
     paths = [
-      "/var/backup/vaultwarden"
+      config.services.vaultwarden.backupDir
       "/var/lib/private/actual"
       linkdingBackup
       "${linkdingDataDir}/secretkey.txt"
@@ -113,12 +111,9 @@ in
       "/var/lib/trek/data"
       "/var/lib/trek/uploads"
       "/var/lib/valheim/backups"
-      config.calibre.library
+      config.services.calibre-web.options.calibreLibrary
       "/var/lib/murmur"
     ];
-  };
-
-  services.restic.backups.ukko = {
     exclude = [
       "/var/lib/jellyfin/core.[0-9]*"
       "/var/lib/jellyfin/log"
@@ -154,7 +149,7 @@ in
     ];
     backupPrepareCommand = ''
       set -eu
-      for backupRoot in ${lib.escapeShellArgs config.backup.paths}; do
+      for backupRoot in ${lib.escapeShellArgs config.services.restic.backups.ukko.paths}; do
         if [ -L "$backupRoot" ]; then
           echo "Backup root is a symlink (restic will not follow it): $backupRoot" >&2
           exit 1
@@ -181,9 +176,7 @@ in
     wants = [ "linkding.service" ];
   };
 
-  systemd.services.backup-vaultwarden.onFailure = lib.mkIf (config.backup.notify != null) [
-    "backup-notify.service"
-  ];
+  systemd.services.backup-vaultwarden.onFailure = [ "backup-notify.service" ];
 
   systemd.services.bandcampsync = {
     description = "Sync Bandcamp purchases into the Lidarr import staging dir";
@@ -221,18 +214,9 @@ in
     };
   };
 
-  hass.enable = true;
-
-  qbittorrent = {
-    enable = true;
-    region = "ro";
-    environmentFile = config.sops.templates."pia-gluetun-env".path;
-  };
-
-  sabnzbd.enable = true;
+  qbittorrent.region = "ro";
 
   valheim = {
-    enable = true;
     name = "Lintukoto";
     world = "Lintukoto";
     crossplay = false;
@@ -248,16 +232,11 @@ in
     saveInterval = 600;
   };
 
-  mumble = {
-    enable = true;
-    environmentFile = config.sops.templates."mumble-env".path;
-  };
-
   services.ntfy-sh = {
     enable = true;
     settings = {
-      base-url = "https://ntfy.home.reuski.dev";
-      listen-http = "127.0.0.1:2586";
+      base-url = "https://${ntfy.domain}";
+      listen-http = "${ntfy.host}:${toString ntfy.port}";
       behind-proxy = true;
       cache-file = "/var/lib/ntfy-sh/cache.db";
       cache-duration = "72h";

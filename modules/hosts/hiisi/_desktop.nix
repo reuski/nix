@@ -1,12 +1,12 @@
 { config, ... }:
 {
-  profile.keyboard = {
+  services.xserver.xkb = {
     layout = "fi";
     variant = "nodeadkeys";
   };
 
   home-manager.users.${config.profile.username} = {
-    wallpaper.primary = "plus";
+    wallpapers = [ "plus" ];
 
     wayland.windowManager.niri.settings = {
       input = {

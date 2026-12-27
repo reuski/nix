@@ -7,35 +7,19 @@ in
     { config, ... }:
     {
       imports = [
-        nixos.base
-        nixos.boot
-        nixos.networkmanager
-        nixos.users
-        nixos.audio
-        nixos.power
-        nixos.fonts
-        nixos.niri
         nixos.workstation
+        nixos.power
+        nixos.niri
       ];
 
       networking.networkmanager.wifi.backend = "iwd";
+      systemd.services.NetworkManager-wait-online.enable = false;
 
-      home-manager.users.${config.profile.username} = {
-        imports = [ homeManager.laptop ];
-        profile = config.profile;
-      };
+      home-manager.users.${config.profile.username}.imports = [
+        homeManager.niri
+        homeManager.noctalia
+        homeManager.vicinae
+        homeManager.gtk
+      ];
     };
-
-  flake.modules.homeManager.laptop = {
-    imports = [
-      homeManager.base
-      homeManager.packages
-      homeManager.xdg
-      homeManager.wallpaper
-      homeManager.niri
-      homeManager.noctalia
-      homeManager.vicinae
-      homeManager.gtk
-    ];
-  };
 }

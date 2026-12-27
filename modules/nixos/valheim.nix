@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.valheim =
     {
@@ -11,8 +10,6 @@
       inherit (lib)
         concatStringsSep
         mapAttrsToList
-        mkEnableOption
-        mkIf
         mkOption
         optionalAttrs
         types
@@ -25,7 +22,6 @@
     in
     {
       options.valheim = {
-        enable = mkEnableOption "the Valheim dedicated server";
         name = mkOption {
           type = types.str;
           default = "Valheim";
@@ -62,20 +58,19 @@
           description = "Enable the huginn HTTP status server on this port and reverse-proxy it.";
         };
         environmentFile = mkOption {
-          type = types.str;
+          type = types.externalPath;
           description = "sops env file providing PASSWORD=<server password>.";
         };
       };
 
-      config = mkIf cfg.enable {
-        quadlets.valheim = {
+      config = {
+        proxy.services.valheim = lib.mkIf (cfg.statusPort != null) { port = cfg.statusPort; };
+        virtualisation.quadlet.containers.valheim.containerConfig = {
           image = "docker.io/mbround18/valheim:latest";
-          containerConfig = {
-            networks = [ "host" ];
-            stopSignal = "SIGINT";
-            stopTimeout = 120;
-          };
-          environment = {
+          networks = [ "host" ];
+          stopSignal = "SIGINT";
+          stopTimeout = 120;
+          environments = {
             NAME = cfg.name;
             WORLD = cfg.world;
             PORT = toString cfg.port;
@@ -106,8 +101,7 @@
             "${stateDir}/server:/home/steam/valheim"
             "${stateDir}/backups:/home/steam/backups"
           ];
-        }
-        // optionalAttrs (cfg.statusPort != null) { port = cfg.statusPort; };
+        };
 
         systemd.services.valheim.serviceConfig.TimeoutStopSec = "180s";
 

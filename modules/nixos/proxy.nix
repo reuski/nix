@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.proxy =
     {
@@ -18,9 +17,8 @@
         unique
         ;
 
-      tls = cfg.dnsEnvironmentFile != null;
-      prefix = optionalString (!tls) "http://";
-      acmeDir = "/var/lib/acme/${cfg.domain}";
+      public = lib.filterAttrs (_: service: service.public) cfg.services;
+      internal = lib.filterAttrs (_: service: !service.public) cfg.services;
 
       headers = service: ''
         header {
@@ -34,9 +32,7 @@
       route = name: service: ''
         @${name} {
           host ${service.domain}
-          ${optionalString (
-            !service.public
-          ) "remote_ip 192.168.1.0/24${optionalString service.tailnet " 100.64.0.0/10"}"}
+          remote_ip 192.168.1.0/24${optionalString service.tailnet " 100.64.0.0/10"}
         }
         handle @${name} {
           ${optionalString (!service.accessLog) "log_skip"}
@@ -45,16 +41,11 @@
         }
       '';
 
-      routes = concatStringsSep "\n" (mapAttrsToList route cfg.services);
+      routes = concatStringsSep "\n" (mapAttrsToList route internal);
       domains = mapAttrsToList (_name: service: service.domain) cfg.services;
       endpoints = mapAttrsToList (
         _name: service: "${service.host}:${toString service.port}"
       ) cfg.services;
-      site = "${prefix}${cfg.domain}, ${prefix}*.${cfg.domain}";
-
-      tlsBlock = optionalString tls ''
-        tls ${acmeDir}/fullchain.pem ${acmeDir}/key.pem
-      '';
 
       serviceType = types.submodule (
         { name, ... }:
@@ -94,21 +85,10 @@
     in
     {
       options.proxy = {
-        domain = mkOption {
-          type = types.str;
-          default = "${config.networking.hostName}.home.arpa";
-        };
-        dnsEnvironmentFile = mkOption {
-          type = types.nullOr types.path;
-          default = null;
-        };
+        domain = mkOption { type = types.str; };
         services = mkOption {
           type = types.attrsOf serviceType;
           default = { };
-        };
-        openFirewall = mkOption {
-          type = types.bool;
-          default = true;
         };
       };
 
@@ -124,44 +104,36 @@
           }
         ];
 
-        networking.firewall = mkIf cfg.openFirewall {
-          allowedTCPPorts =
-            if tls then
-              [
-                80
-                443
-              ]
-            else
-              [ 80 ];
-          allowedUDPPorts = mkIf tls [ 443 ];
-        };
-
-        security.acme = mkIf tls {
+        security.acme = {
           acceptTerms = true;
           defaults.email = config.profile.email;
-          certs.${cfg.domain} = {
-            extraDomainNames = [ "*.${cfg.domain}" ];
-            dnsProvider = "cloudflare";
-            environmentFile = cfg.dnsEnvironmentFile;
-            group = config.services.caddy.group;
-            reloadServices = [ "caddy.service" ];
-          };
+          certs.${cfg.domain}.extraDomainNames = mapAttrsToList (_: service: service.domain) public ++ [
+            "*.${cfg.domain}"
+          ];
         };
 
         services.caddy = {
           enable = true;
-          virtualHosts.${site}.extraConfig = ''
-            ${tlsBlock}
-            ${routes}
-            handle {
-              respond 404
+          openFirewall = true;
+          virtualHosts = {
+            ${cfg.domain} = {
+              serverAliases = [ "*.${cfg.domain}" ];
+              useACMEHost = cfg.domain;
+              extraConfig = ''
+                ${routes}
+                handle {
+                  respond 404
+                }
+              '';
+            };
+          }
+          // lib.mapAttrs' (
+            _: service:
+            lib.nameValuePair service.domain {
+              useACMEHost = cfg.domain;
+              extraConfig = "reverse_proxy ${service.host}:${toString service.port}";
             }
-          '';
-        };
-
-        systemd.services.caddy = mkIf tls {
-          after = [ "acme-finished-${cfg.domain}.target" ];
-          wants = [ "acme-finished-${cfg.domain}.target" ];
+          ) public;
         };
       };
     };

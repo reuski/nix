@@ -1,7 +1,11 @@
-{ ... }:
 {
   flake.modules.nixos.ssh =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       services.openssh = {
         enable = true;
@@ -10,7 +14,7 @@
           AuthenticationMethods = "publickey";
           PasswordAuthentication = false;
           KbdInteractiveAuthentication = false;
-          PermitRootLogin = "no";
+          PermitRootLogin = lib.mkDefault "no";
           AllowUsers = [ config.profile.username ];
           ClientAliveCountMax = 2;
           ClientAliveInterval = 300;
@@ -27,7 +31,7 @@
       users.users.${config.profile.username} = {
         hashedPassword = "!";
         shell = pkgs.bashInteractive;
-        openssh.authorizedKeys.keys = config.profile.sshAuthorizedKeys;
+        openssh.authorizedKeys.keys = [ config.profile.sshPublicKey ];
       };
     };
 }

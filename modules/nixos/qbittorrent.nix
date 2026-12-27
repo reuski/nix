@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.qbittorrent =
     {
@@ -9,13 +8,11 @@
     }:
     let
       cfg = config.qbittorrent;
-      media = config.media;
+      inherit (config) media;
       quadlet = config.virtualisation.quadlet;
       inherit (lib)
         getExe
         getExe'
-        mkEnableOption
-        mkIf
         mkOption
         types
         ;
@@ -31,34 +28,22 @@
         runtimeInputs = with pkgs; [
           coreutils
           curl
-          gnugrep
           gnused
           jq
           wireguard-tools
         ];
         text = ''
-          credentials=${lib.escapeShellArg cfg.environmentFile}
           region=${lib.escapeShellArg cfg.region}
           runtime=/run/gluetun
-
-          env_value() {
-            grep -m1 "^$1=" "$credentials" | cut -d= -f2-
-          }
-
-          PIA_USER=$(env_value PIA_USER)
-          PIA_PASS=$(env_value PIA_PASS)
-          test -n "$PIA_USER"
-          test -n "$PIA_PASS"
 
           install -d -m 0700 "$runtime" "$runtime/wireguard"
           rm -f /var/lib/gluetun/piaportforward.json
           curl_flags=(--fail --silent --show-error --location --connect-timeout 10 --retry 15 --retry-delay 2 --retry-all-errors)
 
-          token_response=$(curl "''${curl_flags[@]}" --request POST \
-            --form "username=$PIA_USER" \
-            --form "password=$PIA_PASS" \
-            https://www.privateinternetaccess.com/api/client/v2/token)
-          token=$(printf '%s' "$token_response" | jq -er .token)
+          token=$(curl "''${curl_flags[@]}" \
+            --form "username=<${config.sops.secrets."pia/username".path}" \
+            --form "password=<${config.sops.secrets."pia/password".path}" \
+            https://www.privateinternetaccess.com/api/client/v2/token | jq -er .token)
 
           regions=$(curl "''${curl_flags[@]}" https://serverlist.piaservers.net/vpninfo/servers/v6 | sed -n '1p')
           region_data=$(printf '%s' "$regions" | jq -er --arg region "$region" '.regions[] | select(.id == $region) | select(.port_forward == true)')
@@ -68,17 +53,16 @@
 
           private_key=$(wg genkey)
           public_key=$(printf '%s' "$private_key" | wg pubkey)
-          wireguard_response=$(curl "''${curl_flags[@]}" --get \
+          wireguard_response=$(printf '%s' "$token" | curl "''${curl_flags[@]}" --get \
             --connect-to "$server_host::$server_ip:" \
             --cacert ${piaCa} \
-            --data-urlencode "pt=$token" \
+            --data-urlencode "pt@-" \
             --data-urlencode "pubkey=$public_key" \
             "https://$server_host:1337/addKey")
           test "$(printf '%s' "$wireguard_response" | jq -er .status)" = OK
 
           config_tmp=$(mktemp "$runtime/wireguard/wg0.conf.XXXXXX")
           env_tmp=$(mktemp "$runtime/pia-wireguard.env.XXXXXX")
-          chmod 0400 "$config_tmp" "$env_tmp"
 
           cat >"$config_tmp" <<EOF
           [Interface]
@@ -94,6 +78,7 @@
 
           printf 'SERVER_NAMES=%s\nSERVER_HOSTNAMES=%s\n' \
             "''${server_host%%.*}" "$server_hostname" >"$env_tmp"
+          chmod 0400 "$config_tmp" "$env_tmp"
           mv "$config_tmp" "$runtime/wireguard/wg0.conf"
           mv "$env_tmp" "$runtime/pia-wireguard.env"
         '';
@@ -101,7 +86,6 @@
     in
     {
       options.qbittorrent = {
-        enable = mkEnableOption "qBittorrent behind the PIA VPN pod";
         webuiPort = mkOption {
           type = types.port;
           default = 8080;
@@ -111,17 +95,13 @@
           default = "${media.libraryDir}/torrents";
           description = "Torrent download/seed dir; under libraryDir so it shares the media filesystem (hardlinks) and relocates with it.";
         };
-        environmentFile = mkOption {
-          type = types.str;
-          description = "PIA credentials and gluetun port-forwarding env file, sops secret path.";
-        };
         region = mkOption {
           type = types.str;
           default = "nl_amsterdam";
         };
       };
 
-      config = mkIf cfg.enable {
+      config = {
         virtualisation.quadlet = {
           pods.vpn.podConfig = {
             exitPolicy = "continue";
@@ -131,11 +111,9 @@
           containers.gluetun = {
             containerConfig = {
               image = "ghcr.io/qdm12/gluetun:latest";
-              name = "gluetun";
               pod = quadlet.pods.vpn.ref;
               addCapabilities = [ "NET_ADMIN" ];
               devices = [ "/dev/net/tun" ];
-              autoUpdate = "registry";
               startWithPod = true;
               healthCmd = "wget -q -O /dev/null --timeout=10 http://127.0.0.1:9999/";
               healthInterval = "1m";
@@ -150,10 +128,9 @@
                 VPN_PORT_FORWARDING_UP_COMMAND = qbtSetPortUp;
                 VPN_PORT_FORWARDING_DOWN_COMMAND = qbtSetPortDown;
                 FIREWALL_OUTBOUND_SUBNETS = "192.168.1.0/24";
-                TZ = config.profile.timeZone;
               };
               environmentFiles = [
-                cfg.environmentFile
+                config.sops.templates."pia-gluetun-env".path
                 "/run/gluetun/pia-wireguard.env"
               ];
               volumes = [
@@ -177,9 +154,7 @@
           containers.qbittorrent = {
             containerConfig = {
               image = "lscr.io/linuxserver/qbittorrent:latest";
-              name = "qbittorrent";
               pod = quadlet.pods.vpn.ref;
-              autoUpdate = "registry";
               startWithPod = true;
               environments = media.containerEnv // {
                 WEBUI_PORT = port;

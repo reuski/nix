@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.darwin.system =
     { config, ... }:
@@ -9,7 +8,6 @@
         darwin-uninstaller.enable = false;
       };
       system.startup.chime = false;
-      time.timeZone = config.profile.timeZone;
 
       documentation = {
         enable = false;

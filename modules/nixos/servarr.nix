@@ -1,21 +1,8 @@
-{ ... }:
 {
   flake.modules.nixos.servarr =
-    {
-      config,
-      lib,
-      ...
-    }:
+    { config, lib, ... }:
     let
-      cfg = config.servarr;
-      media = config.media;
-      inherit (lib)
-        genAttrs
-        mapAttrs
-        mkEnableOption
-        mkIf
-        ;
-
+      inherit (config) media;
       apps = {
         sonarr.port = 8989;
         radarr.port = 7878;
@@ -30,25 +17,29 @@
       ];
     in
     {
-      options.servarr.enable = mkEnableOption "the servarr media stack";
+      proxy.services = apps;
+      media.directories =
+        lib.genAttrs rootFolders (_: { })
+        // lib.mapAttrs' (name: _: lib.nameValuePair "/var/lib/${name}" { mode = "0750"; }) apps;
 
-      config = mkIf cfg.enable {
-        quadlets =
-          mapAttrs (name: app: {
+      virtualisation.quadlet.containers =
+        lib.mapAttrs (name: _: {
+          containerConfig = {
             image = "lscr.io/linuxserver/${name}:latest";
-            identity = true;
-            inherit (app) port;
-            stateDir.path = "/var/lib/${name}";
-            volumes = [ "${media.libraryDir}:${media.libraryDir}" ];
-          }) apps
-          // {
-            flaresolverr = {
-              image = "ghcr.io/flaresolverr/flaresolverr:latest";
-              environment.LOG_LEVEL = "info";
-            };
+            networks = [ "host" ];
+            environments = media.containerEnv;
+            volumes = [
+              "/var/lib/${name}:/config"
+              "${media.libraryDir}:${media.libraryDir}"
+            ];
           };
-
-        media.directories = genAttrs rootFolders (_: { });
-      };
+        }) apps
+        // {
+          flaresolverr.containerConfig = {
+            image = "ghcr.io/flaresolverr/flaresolverr:latest";
+            networks = [ "host" ];
+            environments.LOG_LEVEL = "info";
+          };
+        };
     };
 }

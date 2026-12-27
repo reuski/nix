@@ -144,7 +144,6 @@ export default function statusline(pi: ExtensionAPI): void {
           const widths = fields.map((field) => Math.min(visibleWidth(field), w));
           const budget = Math.max(fields.length, w - 3 * visibleWidth(sep) - MIN_GAP);
           let used = widths.reduce((sum, size) => sum + size, 0);
-          // Shorten other fields first; context yields only when their minimum won't fit.
           while (used > budget) {
             const otherWidth = Math.max(...widths.slice(0, -1));
             const widest = otherWidth > 1 ? widths.indexOf(otherWidth) : widths.length - 1;

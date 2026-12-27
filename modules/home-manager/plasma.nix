@@ -4,6 +4,7 @@
     {
       config,
       lib,
+      osConfig,
       pkgs,
       ...
     }:
@@ -18,12 +19,12 @@
 
         input.keyboard = {
           layouts = [
-            { inherit (config.profile.keyboard) layout variant; }
+            { inherit (osConfig.services.xserver.xkb) layout variant; }
           ];
-          model = config.profile.keyboard.model;
+          model = osConfig.services.xserver.xkb.model;
           options =
             let
-              o = config.profile.keyboard.options;
+              o = osConfig.services.xserver.xkb.options;
             in
             if o == "" then [ ] else lib.splitString "," o;
         };
@@ -42,7 +43,7 @@
             size = 24;
           };
           iconTheme = "breeze-dark";
-          wallpaper = config.wallpaper.images;
+          wallpaper = config.wallpapers;
         };
 
         fonts = {

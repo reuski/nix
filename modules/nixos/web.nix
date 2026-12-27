@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.web =
     {
@@ -126,6 +125,14 @@
         )
       );
       servicePorts = mapAttrsToList (_: s: s.port) cfg.services;
+      serviceUsers = mapAttrs' (
+        name: _:
+        nameValuePair "web-${name}" {
+          isSystemUser = true;
+          group = "web-${name}";
+          home = "/var/lib/web/${name}";
+        }
+      ) cfg.services;
 
       nameAssertion = kind: name: {
         assertion = validName name;
@@ -134,18 +141,6 @@
     in
     {
       options.web = {
-        user = mkOption {
-          type = types.str;
-          default = "web";
-        };
-        group = mkOption {
-          type = types.str;
-          default = "web";
-        };
-        email = mkOption {
-          type = types.str;
-          default = config.profile.email;
-        };
         sites = mkOption {
           type = types.attrsOf (
             types.submodule {
@@ -174,7 +169,7 @@
                 };
                 port = mkOption { type = types.port; };
                 envFile = mkOption {
-                  type = types.nullOr types.path;
+                  type = types.nullOr types.externalPath;
                   default = null;
                 };
               };
@@ -203,24 +198,13 @@
             }
           ];
 
-        users.groups.${cfg.group} = { };
-        users.users.${cfg.user} = {
-          isSystemUser = true;
-          group = cfg.group;
-          home = "/var/lib/web";
-        };
-
-        networking.firewall = {
-          allowedTCPPorts = [
-            80
-            443
-          ];
-          allowedUDPPorts = [ 443 ];
-        };
+        users.groups = lib.mapAttrs (_: _: { }) serviceUsers;
+        users.users = serviceUsers;
 
         services.caddy = {
           enable = true;
-          email = cfg.email;
+          openFirewall = true;
+          email = config.profile.email;
           inherit virtualHosts;
         };
 
@@ -235,14 +219,15 @@
               NODE_ENV = "production";
               HOST = "127.0.0.1";
               PORT = toString service.port;
-              HOME = "/var/lib/web/${name}";
+              HOME = serviceUsers."web-${name}".home;
             };
             serviceConfig = hardening // {
               Type = "exec";
-              User = cfg.user;
-              Group = cfg.group;
+              User = "web-${name}";
+              Group = "web-${name}";
               WorkingDirectory = service.package;
               StateDirectory = "web/${name}";
+              StateDirectoryMode = "0700";
               EnvironmentFile = optional (service.envFile != null) service.envFile;
               Restart = "on-failure";
               RestartSec = "5s";

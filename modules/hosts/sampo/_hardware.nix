@@ -39,10 +39,9 @@
 
   hardware.cpu.intel.updateMicrocode = lib.mkDefault true;
   hardware.rasdaemon.enable = true;
-  hardware.bluetooth.enable = lib.mkForce false;
+  hardware.bluetooth.enable = false;
   hardware.enableRedistributableFirmware = lib.mkDefault true;
 
-  services.fwupd.enable = true;
   services.lact.enable = true;
   services.xserver.videoDrivers = [ "nvidia" ];
 

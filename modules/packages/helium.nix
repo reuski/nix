@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.overlays.helium-browser = final: _prev: {
     helium-browser = final.callPackage (

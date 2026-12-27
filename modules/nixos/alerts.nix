@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.alerts =
     {
@@ -106,20 +105,12 @@
       };
     in
     {
-      options.alerts = {
-        ntfy = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "ntfy topic URL hardware alerts are POSTed to.";
-        };
-        interval = lib.mkOption {
-          type = lib.types.str;
-          default = "15min";
-          description = "systemd OnUnitActiveSec cadence for the hardware alert check.";
-        };
+      options.alerts.ntfy = lib.mkOption {
+        type = lib.types.str;
+        description = "ntfy topic URL for hardware alerts.";
       };
 
-      config = lib.mkIf (cfg.ntfy != null) {
+      config = {
         systemd.services.hardware-alerts = {
           description = "Hardware threshold alerts to ntfy";
           after = [ "network-online.target" ];
@@ -134,7 +125,7 @@
           wantedBy = [ "timers.target" ];
           timerConfig = {
             OnBootSec = "5min";
-            OnUnitActiveSec = cfg.interval;
+            OnUnitActiveSec = "15min";
             Persistent = true;
           };
         };

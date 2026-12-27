@@ -320,15 +320,15 @@ describe("extension contract", () => {
   test(
     "releases the operation slot only after a cancelled extractor is reaped and then enforces the ceiling",
     async () => {
-      // Inherited stdio delays close until the holder writes `finished` and exits.
       const started = join(fixtures, "started");
       const finished = join(fixtures, "finished");
       const script = join(fixtures, "fake-extractor.mjs");
       writeFileSync(
         script,
         `import { spawn } from "node:child_process";\nimport { writeFileSync } from "node:fs";\n` +
-          `if (process.argv[2] === "hold") {\n  setTimeout(() => writeFileSync(${JSON.stringify(finished)}, "finished"), 1200);\n} else {\n` +
+          `if (process.argv[2] === "hold") {\n` +
           `  writeFileSync(${JSON.stringify(started)}, "started");\n` +
+          `  setTimeout(() => writeFileSync(${JSON.stringify(finished)}, "finished"), 1200);\n} else {\n` +
           `  spawn(process.execPath, [process.argv[1], "hold"], { stdio: "inherit" });\n  setTimeout(() => {}, 60_000);\n}\n`,
       );
       let openGate = () => {};

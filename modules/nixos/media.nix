@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.media =
     {
@@ -53,7 +52,6 @@
           type = types.attrsOf types.str;
           readOnly = true;
           default = {
-            TZ = config.profile.timeZone;
             PUID = toString cfg.uid;
             PGID = toString cfg.gid;
             UMASK = "002";
@@ -71,8 +69,7 @@
         users.groups.${cfg.group}.gid = cfg.gid;
         users.users.${cfg.user} = {
           isSystemUser = true;
-          uid = cfg.uid;
-          group = cfg.group;
+          inherit (cfg) uid group;
         };
         users.users.${config.profile.username}.extraGroups = [ cfg.group ];
 

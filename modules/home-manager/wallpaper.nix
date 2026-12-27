@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.homeManager.wallpaper =
     {
@@ -8,42 +7,16 @@
       ...
     }:
     {
-      options.wallpaper = {
-        primary = lib.mkOption {
-          type = lib.types.str;
-          description = "Active wallpaper stem in wallpapers/";
-        };
-
-        screens = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          description = "Wallpaper stems in Plasma screen order.";
-        };
-
-        image = lib.mkOption {
-          type = lib.types.path;
-          readOnly = true;
-          description = "Resolved primary wallpaper path.";
-        };
-
-        images = lib.mkOption {
-          type = lib.types.listOf lib.types.path;
-          readOnly = true;
-          description = "Resolved wallpaper paths in Plasma screen order.";
-        };
+      options.wallpapers = lib.mkOption {
+        type = lib.types.nonEmptyListOf lib.types.str;
+        apply = map (name: "${./wallpapers/${name}.png}");
+        description = "Wallpaper names in display order, primary first.";
       };
 
-      config = {
-        wallpaper.image = ./wallpapers/${config.wallpaper.primary}.png;
-        wallpaper.images = map (name: "${./wallpapers/${name}.png}") (
-          if config.wallpaper.screens == [ ] then [ config.wallpaper.primary ] else config.wallpaper.screens
-        );
-
-        home.activation.wallpaper = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
-          lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-            /usr/bin/osascript -e 'tell app "Finder" to set desktop picture to POSIX file "${config.wallpaper.image}"' &>/dev/null || true
-          ''
-        );
-      };
+      config.home.activation.wallpaper = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+        lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          /usr/bin/osascript -e 'tell app "Finder" to set desktop picture to POSIX file "${builtins.head config.wallpapers}"' &>/dev/null || true
+        ''
+      );
     };
 }

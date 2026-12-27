@@ -1,4 +1,3 @@
-{ ... }:
 let
   disabledProviders = [
     "browser-extension"

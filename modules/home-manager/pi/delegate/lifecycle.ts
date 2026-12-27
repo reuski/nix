@@ -154,7 +154,6 @@ function inspect(run: Run, includeAnswer = false): RunCheck {
     return { id: metadata.id, metadata, state, detail, terminal, success: state === "succeeded", partial, held, ...extra };
   }
   try {
-    // Older supervised children held only in memory. Treat them as held after reload.
     held = metadata.transport === "hold" || (metadata.transport === "supervised" &&
       (metadata.persistentHold !== true || isHeld(dir)));
     const status = read(join(dir, "status"))?.trim();
@@ -179,7 +178,6 @@ function inspect(run: Run, includeAnswer = false): RunCheck {
       if (!n || !table) return result("ambiguous", "wrapper identity unavailable");
       const wrapper = table.get(n);
       if (wrapper) return owns(wrapper, dir) ? result("running", "wrapper is running") : result("ambiguous", "wrapper identity changed");
-      // Publication may have raced the first status read.
       if (existsSync(join(dir, "status"))) return inspect(run, includeAnswer);
     }
     if (existsSync(join(dir, "status.tmp"))) return result("ambiguous", "status publication interrupted");
@@ -255,7 +253,6 @@ export class DelegateLifecycle {
   private withWriterClaim<T>(tree: string, fn: (path: string, claim?: { sessionId: string; runId: string }) => T): T {
     const path = join(privateDir(join(this.root, "writers")), createHash("sha256").update(tree).digest("hex"));
     const guard = path + ".guard";
-    // Never steal a guard on age alone: its owner may just be asleep.
     try { writeFileSync(guard, String(process.pid), { ...fileOptions, flag: "wx" }); }
     catch (error) { if (errno(error, "EEXIST")) throw new Error("Writer claim is busy"); throw error; }
     try {
@@ -305,7 +302,6 @@ export class DelegateLifecycle {
     const run = this.load(session, id);
     let { state } = inspect(run);
     if (state === "prepared") {
-      // Compete with the shell's noclobber claim. A delayed terminal command must never revive this run.
       try { writeFileSync(join(run.dir, "wrapper.pid"), "withdrawn\n", { ...fileOptions, flag: "wx" }); state = "withdrawn"; }
       catch (error) { if (!errno(error, "EEXIST")) throw error; state = inspect(run).state; }
     }
@@ -352,7 +348,6 @@ export class DelegateLifecycle {
     const tracked = verifiedDescendants(table, child.pid);
     if (run.metadata.transport === "supervised" && !stopHeld && !claimControl(dir, "stopping"))
       return refused("Delegate is held; not stopped");
-    // Use timeout's expiry path; a child trapping TERM and exiting 0 must not publish a partial answer.
     try { process.kill(child.pid, "SIGALRM"); } catch { return refused("Could not signal the verified timeout"); }
     async function settle(ms: number) {
       const deadline = Date.now() + ms;

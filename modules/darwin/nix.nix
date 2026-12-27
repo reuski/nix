@@ -1,22 +1,23 @@
-{ ... }:
 {
   flake.modules.darwin.nix =
-    { config, pkgs, ... }:
+    { config, ... }:
     {
-      nix.enable = true;
-      nix.package = pkgs.nix;
-      nix.channel.enable = false;
-      nix.nixPath = [ ];
-
-      nix.settings = {
-        experimental-features = [
-          "nix-command"
-          "flakes"
-        ];
-        trusted-users = [ "@admin" ];
-        extra-substituters = [ "https://reuski.cachix.org" ];
-        extra-trusted-public-keys = [
-          "reuski.cachix.org-1:eIWz4qd8JPuIm9XZxbfSQ802IhhJv2EarUiIG0IXSTs="
+      nix.settings.trusted-users = [ "@admin" ];
+      nix.gc.interval = [
+        {
+          Weekday = 7;
+          Hour = 3;
+          Minute = 15;
+        }
+      ];
+      nix.optimise = {
+        automatic = true;
+        interval = [
+          {
+            Weekday = 7;
+            Hour = 4;
+            Minute = 15;
+          }
         ];
       };
 

@@ -1,4 +1,4 @@
-{ config, inputs, ... }:
+{ config, ... }:
 let
   inherit (config.flake.modules) homeManager nixos;
 in
@@ -12,7 +12,6 @@ in
     }:
     {
       imports = [
-        inputs.disko.nixosModules.disko
         ./_disko.nix
         ./_hardware.nix
         ./_network.nix
@@ -34,7 +33,6 @@ in
 
       home-manager.users.${config.profile.username} = {
         imports = [
-          homeManager.dev
           homeManager.llama
         ];
 

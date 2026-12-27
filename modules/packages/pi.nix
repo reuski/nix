@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.overlays.pi = final: _prev: {
     pi-coding-agent = final.writeShellApplication {

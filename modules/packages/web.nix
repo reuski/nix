@@ -8,7 +8,7 @@
     final: _prev:
     let
       inherit (final) fetchFromGitHub makeWrapper playwright-driver;
-      nodejs = final.nodejs_26;
+      nodejs = if lib.hasInfix "-" final.nodejs_latest.version then final.nodejs else final.nodejs_latest;
       buildNpmPackage = final.buildNpmPackage.override { inherit nodejs; };
 
       nodeService =
@@ -78,7 +78,7 @@
         pname = "hevi-live";
         version = "0-unstable-${inputs.hevi-live.shortRev or "unknown"}";
         src = inputs.hevi-live.outPath;
-        npmDepsHash = "sha256-/zSIsBcUrpINVGLKfxPW+0ml4lxK8nPD3EG+Ozrk8SU=";
+        npmDepsHash = "sha256-IdjQX/5dK3Rp1vUZrYEtvT/lwYtR0kR/CSGuAHfUueE=";
         nativeBuildInputs = [ makeWrapper ];
         installPhase = ''
           runHook preInstall

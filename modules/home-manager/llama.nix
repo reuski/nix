@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.homeManager.llama =
     {
@@ -46,8 +45,6 @@
         "-DLLAMA_BUILD_APP=OFF"
         "-DLLAMA_BUILD_SERVER=ON"
         "-DGGML_LTO=ON"
-        "-DCMAKE_C_COMPILER_LAUNCHER=ccache"
-        "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
       ];
       backendCmakeFlags =
         if isDarwin then
@@ -64,7 +61,6 @@
           [
             "-DGGML_CUDA=ON"
             "-DCMAKE_CUDA_ARCHITECTURES=${cfg.build.cudaArchitectures}"
-            "-DCMAKE_CUDA_COMPILER_LAUNCHER=ccache"
             "-DCMAKE_C_COMPILER_AR=${lib.getExe' toolchain.cc "gcc-ar"}"
             "-DCMAKE_CXX_COMPILER_AR=${lib.getExe' toolchain.cc "gcc-ar"}"
             "-DCMAKE_C_COMPILER_RANLIB=${lib.getExe' toolchain.cc "gcc-ranlib"}"
@@ -153,7 +149,7 @@
       runtimeInputs =
         with pkgs;
         [
-          (if isDarwin then ccache.override { stdenv = llvmPackages_21.stdenv; } else ccache)
+          (if isDarwin then sccache else ccache)
           cmake
           coreutils
           flock

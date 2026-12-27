@@ -1,8 +1,18 @@
-{ ... }:
 {
   flake.modules.homeManager.git =
-    { config, ... }:
+    { osConfig, ... }:
     {
+      programs.gh.enable = true;
+      programs.delta = {
+        enable = true;
+        enableGitIntegration = true;
+        options = {
+          navigate = true;
+          side-by-side = true;
+          syntax-theme = "gruvbox-dark";
+        };
+      };
+
       programs.git = {
         enable = true;
         ignores = [
@@ -36,8 +46,8 @@
           ".env.*.local"
         ];
         settings = {
-          user.name = config.profile.fullName;
-          user.email = config.profile.email;
+          user.name = osConfig.profile.fullName;
+          user.email = osConfig.profile.email;
           init.defaultBranch = "main";
           pull.rebase = true;
           push.autoSetupRemote = true;

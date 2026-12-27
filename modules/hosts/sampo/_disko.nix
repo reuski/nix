@@ -1,6 +1,7 @@
-{ config, lib, ... }:
+{ config, ... }:
 let
-  inherit (config.profile) username homeDirectory;
+  inherit (config.profile) username;
+  homeDirectory = "/home/${username}";
 
   btrfsOpts = [
     "compress=zstd"
@@ -25,7 +26,7 @@ let
   };
 in
 {
-  services.fstrim.enable = lib.mkForce false;
+  services.fstrim.enable = false;
 
   systemd.tmpfiles.rules = [
     "d ${homeDirectory}/games/steam 0755 ${username} users -"

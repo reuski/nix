@@ -1,4 +1,3 @@
-{ ... }:
 {
   flake.modules.nixos.networkmanager = {
     networking.networkmanager = {
@@ -6,11 +5,8 @@
       dns = "systemd-resolved";
     };
 
-    networking.firewall.enable = true;
     networking.nftables.enable = true;
 
     services.resolved.enable = true;
-
-    systemd.services.NetworkManager-wait-online.enable = false;
   };
 }

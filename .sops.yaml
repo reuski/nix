@@ -7,21 +7,15 @@ keys:
   - &admin age1m3rjd2dwq0stqfcckgcf6wzc5420d4hx4wcv3lcm6s3knf4mkgsqu9t2k9
 
 creation_rules:
-  - path_regex: secrets/users\.yaml$
+  - path_regex: ^secrets/users\.yaml$
     key_groups:
       - age: [*sampo, *hiisi, *admin]
-  - path_regex: secrets/env\.yaml$
+  - path_regex: ^secrets/(admin|env|ssh)\.yaml$
     key_groups:
       - age: [*abraxas, *sampo, *hiisi, *admin]
-  - path_regex: secrets/ssh\.yaml$
-    key_groups:
-      - age: [*abraxas, *sampo, *hiisi, *admin]
-  - path_regex: secrets/shodan\.yaml$
+  - path_regex: ^secrets/shodan\.yaml$
     key_groups:
       - age: [*shodan, *admin]
-  - path_regex: secrets/ukko\.yaml$
+  - path_regex: ^secrets/ukko\.yaml$
     key_groups:
       - age: [*ukko, *admin]
-  - path_regex: secrets/admin\.yaml$
-    key_groups:
-      - age: [*abraxas, *sampo, *hiisi, *admin]

@@ -1,15 +1,7 @@
-{ ... }:
 {
   flake.modules.nixos.hass =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { pkgs, ... }:
     let
-      cfg = config.hass;
-      inherit (lib) mkEnableOption mkIf;
       configuration = pkgs.writeText "home-assistant-configuration.yaml" ''
         default_config:
 
@@ -22,19 +14,19 @@
       '';
     in
     {
-      options.hass.enable = mkEnableOption "Home Assistant";
-
-      config = mkIf cfg.enable {
-        quadlets.hass = {
-          image = "ghcr.io/home-assistant/home-assistant:stable";
-          port = 8123;
-          stateDir = {
-            path = "/var/lib/home-assistant";
-            owner = "root";
-            group = "root";
-          };
-          volumes = [ "${configuration}:/config/configuration.yaml:ro" ];
-        };
+      proxy.services.hass.port = 8123;
+      media.directories."/var/lib/home-assistant" = {
+        mode = "0750";
+        owner = "root";
+        group = "root";
+      };
+      virtualisation.quadlet.containers.hass.containerConfig = {
+        image = "ghcr.io/home-assistant/home-assistant:stable";
+        networks = [ "host" ];
+        volumes = [
+          "/var/lib/home-assistant:/config"
+          "${configuration}:/config/configuration.yaml:ro"
+        ];
       };
     };
 }

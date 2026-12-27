@@ -88,10 +88,8 @@
     };
     "pia-gluetun-env" = {
       content = ''
-        PIA_USER="${config.sops.placeholder."pia/username"}"
-        PIA_PASS="${config.sops.placeholder."pia/password"}"
-        VPN_PORT_FORWARDING_USERNAME="${config.sops.placeholder."pia/username"}"
-        VPN_PORT_FORWARDING_PASSWORD="${config.sops.placeholder."pia/password"}"
+        VPN_PORT_FORWARDING_USERNAME=${config.sops.placeholder."pia/username"}
+        VPN_PORT_FORWARDING_PASSWORD=${config.sops.placeholder."pia/password"}
       '';
       restartUnits = [ "gluetun.service" ];
     };

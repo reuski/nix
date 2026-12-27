@@ -2,6 +2,14 @@
 *.dec.yml
 *.decrypted.yaml
 *.decrypted.yml
-**/age/keys.txt
+keys.txt
+ssh_host_*_key
+id_ed25519
+id_rsa
+*.pem
+.env
+.env.*
+/result
+/result-*
 .direnv/
 !/.envrc

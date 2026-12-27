@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "**/*.nix"
+      - "modules/**"
       - "flake.lock"
       - "flake.nix"
       - ".sops.yaml"
@@ -46,20 +46,18 @@ jobs:
           persist-credentials: false
       - name: Set up Nix
         uses: ./.github/actions/setup
+      - name: Verify SOPS files and recipients
+        run: nix develop --no-update-lock-file --command python3 .github/scripts/check-sops-recipients.py
+      - name: Verify private host imports
+        run: python3 .github/scripts/check-private-imports.py
+      - name: Format
+        run: nix fmt -- --ci --tree-root .
       - name: Configure private inputs
         uses: ./.github/actions/private-ssh
         if: steps.scope.outputs.hosts == 'true'
         with:
           juttu-key: ${{ secrets.JUTTU_DEPLOY_KEY }}
           hevi-key: ${{ secrets.HEVI_LIVE_DEPLOY_KEY }}
-      - name: Verify SOPS files and recipients
-        run: python3 .github/scripts/check-sops-recipients.py
-      - name: Verify private host imports
-        run: python3 .github/scripts/check-private-imports.py
-      - name: Format
-        run: |
-          rev=$(jq -er '.nodes.root.inputs.nixpkgs as $n | .nodes[$n].locked.rev' flake.lock)
-          nix run "github:NixOS/nixpkgs/$rev#nixfmt-tree" -- --ci
       - name: Evaluate checks
         if: steps.scope.outputs.hosts == 'true'
         run: nix flake check --no-update-lock-file --no-build --all-systems

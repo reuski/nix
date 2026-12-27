@@ -26,6 +26,6 @@
   };
 
   home-manager.users.${config.profile.username} = {
-    wallpaper.primary = "forage";
+    wallpapers = [ "forage" ];
   };
 }

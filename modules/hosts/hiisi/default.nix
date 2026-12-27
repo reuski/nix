@@ -1,22 +1,17 @@
 { config, inputs, ... }:
 let
-  inherit (config.flake.modules) homeManager nixos;
+  inherit (config.flake.modules) nixos;
 in
 {
-  configurations.nixos.hiisi =
-    { config, ... }:
-    {
-      imports = [
-        inputs.disko.nixosModules.disko
-        ./_disko.nix
-        inputs.nixos-hardware.nixosModules.lenovo-thinkpad-t480
-        ./_hardware.nix
-        nixos.laptop
-        ./_desktop.nix
-      ];
+  configurations.nixos.hiisi = {
+    imports = [
+      ./_disko.nix
+      inputs.nixos-hardware.nixosModules.lenovo-thinkpad-t480
+      ./_hardware.nix
+      nixos.laptop
+      ./_desktop.nix
+    ];
 
-      home-manager.users.${config.profile.username}.imports = [ homeManager.dev ];
-
-      system.stateVersion = "26.11";
-    };
+    system.stateVersion = "26.11";
+  };
 }

@@ -1,18 +1,15 @@
-{ ... }:
 {
   flake.modules.homeManager.fish =
     {
       config,
       lib,
-      osConfig,
       pkgs,
       ...
     }:
     let
-      gruvbox = config.profile.colors.gruvbox;
+      gruvbox = import ./_gruvbox.nix;
       fishHex = color: builtins.substring 1 6 color;
       isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-      sopsEnv = (if isDarwin then config else osConfig).sops.secrets.env.path;
     in
     {
       programs.fish = {
@@ -45,16 +42,6 @@
           set -g fish_color_selection --background=${fishHex gruvbox.bg2}
           set -g fish_pager_color_prefix ${fishHex gruvbox.yellow} --bold
           set -g fish_pager_color_description ${fishHex gruvbox.gray}
-
-          set -l sops_env ${sopsEnv}
-          if test -r "$sops_env"
-            for line in (string match -rv '^\s*(#|$)' < "$sops_env")
-              set -l parts (string split -m 1 = -- $line)
-              if test (count $parts) -eq 2; and string match -qr '^[A-Za-z_][A-Za-z0-9_]*$' "$parts[1]"
-                set -gx $parts[1] $parts[2]
-              end
-            end
-          end
 
           if test -n "$REX_BIN_DIR"
             fish_add_path --path --prepend --move "$REX_BIN_DIR"

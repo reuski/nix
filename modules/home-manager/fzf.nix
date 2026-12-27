@@ -1,14 +1,11 @@
-{ ... }:
 {
   flake.modules.homeManager.fzf =
-    { config, ... }:
     let
-      gruvbox = config.profile.colors.gruvbox;
+      gruvbox = import ./_gruvbox.nix;
     in
     {
       programs.fzf = {
         enable = true;
-        enableFishIntegration = true;
         colors = {
           bg = gruvbox.bg0;
           "bg+" = gruvbox.bg1;

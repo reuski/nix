@@ -70,7 +70,6 @@ export type FetchOutput = {
   content: string;
   contentChars: number;
   truncated: boolean;
-  /** Full bounded extracted text, retained for selective follow-up reads. */
   fullContentPath?: string;
   redirects: number;
 };
@@ -98,7 +97,6 @@ export function createOperationSlots(): OperationSlots {
   };
 }
 
-// Await cancellation cleanup before releasing the caller's operation slot.
 export async function runWithDeadline<T>(
   timeoutMs: number,
   parent: AbortSignal | undefined,
@@ -147,7 +145,6 @@ function validateHttpUrl(raw: string): URL {
   return url;
 }
 
-/** Truncate text without splitting a surrogate pair. */
 function truncateText(text: string, maxChars: number): { text: string; truncated: boolean; totalChars: number } {
   if (text.length <= maxChars) {
     return { text, truncated: false, totalChars: text.length };
@@ -179,7 +176,6 @@ function httpCharset(contentType: string | null): string | null {
   return /charset\s*=\s*"?([^";\s]+)/i.exec(contentType ?? "")?.[1] ?? null;
 }
 
-/** Decode only with an authoritative HTTP charset; otherwise keep the original bytes. */
 function decodeHtml(body: Uint8Array, contentType: string | null): string | Uint8Array {
   const charset = httpCharset(contentType);
   if (!charset) return body;
@@ -399,7 +395,6 @@ export async function runExtractor(
       clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
     };
-    // Settle on close, not kill: inherited stdio can outlive the child.
     const fail = (error: Error) => {
       if (failure || settled) return;
       failure = error;
@@ -488,7 +483,6 @@ export async function webFetch(config: WebConfig, input: FetchInput, signal?: Ab
     let fullContentPath: string | undefined;
     if (clamped.truncated) {
       deadline.throwIfAborted();
-      // mkdtemp creates a private directory; retain successful artifacts for follow-up reads.
       const directory = await mkdtemp(join(tmpdir(), "pi-web-fetch-"));
       try {
         fullContentPath = join(directory, "content.txt");

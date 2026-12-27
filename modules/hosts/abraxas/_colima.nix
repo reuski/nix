@@ -1,4 +1,3 @@
-{ ... }:
 {
   homebrew.brews = [
     "colima"

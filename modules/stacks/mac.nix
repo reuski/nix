@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, inputs, ... }:
 let
   inherit (config.flake.modules) generic homeManager darwin;
 in
@@ -7,26 +7,23 @@ in
     { config, ... }:
     {
       imports = [
+        inputs.home-manager.darwinModules.home-manager
+        generic.home
+        generic.nix
         generic.profile
+        generic.fonts
         darwin.nixpkgs
         darwin.nix
-        darwin.gc
         darwin.users
         darwin.system
-        darwin.fonts
         darwin.apps
         darwin.tailscale
         darwin.homebrew
-        darwin.secrets
       ];
 
-      home-manager.users.${config.profile.username} = {
-        imports = [
-          homeManager.base
-          homeManager.apps
-          homeManager.wallpaper
-        ];
-        profile = config.profile;
-      };
+      home-manager.users.${config.profile.username}.imports = [
+        homeManager.apps
+        homeManager.macSecrets
+      ];
     };
 }
