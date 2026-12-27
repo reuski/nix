@@ -7,6 +7,11 @@
 }:
 let
   systemctl = lib.getExe' config.systemd.package "systemctl";
+  open-fprintd = pkgs.open-fprintd.overrideAttrs (old: {
+    postPatch = ''
+      substituteInPlace setup.py --replace-fail "version='0.6'" "version='${old.version}'"
+    '';
+  });
 in
 {
   imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
@@ -35,9 +40,9 @@ in
     powerOnBoot = false;
     settings.General.Experimental = true;
   };
-  systemd.packages = [ pkgs.open-fprintd ];
+  systemd.packages = [ open-fprintd ];
   services.dbus.packages = [
-    pkgs.open-fprintd
+    open-fprintd
     pkgs.python-validity
   ];
 

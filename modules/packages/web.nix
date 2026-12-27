@@ -8,7 +8,7 @@
     final: _prev:
     let
       inherit (final) fetchFromGitHub makeWrapper playwright-driver;
-      nodejs = final.nodejs_latest;
+      nodejs = final.nodejs_26;
       buildNpmPackage = final.buildNpmPackage.override { inherit nodejs; };
 
       nodeService =
