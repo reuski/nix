@@ -23,16 +23,30 @@
         url = "https://raw.githubusercontent.com/pia-foss/manual-connections/master/ca.rsa.4096.crt";
         hash = "sha256-Mumx0UM+qXYU8qFMbjWOP1fAVwzJ9rLugSaZumlsZqs=";
       };
-      piaWireguardConfig = pkgs.writeShellApplication {
-        name = "pia-wireguard-config";
+      gluetunPreStart = pkgs.writeShellApplication {
+        name = "gluetun-prestart";
         runtimeInputs = with pkgs; [
           coreutils
           curl
           gnused
+          iproute2
           jq
+          podman
+          util-linux
           wireguard-tools
         ];
         text = ''
+          infra_pid=$(podman inspect vpn-infra --format '{{.State.Pid}}' 2>/dev/null || true)
+          if [ -n "$infra_pid" ] && [ "$infra_pid" -gt 0 ] 2>/dev/null; then
+            nsenter -t "$infra_pid" -n ip link del tun0 2>/dev/null || true
+            for family in -4 -6; do
+              for priority in 98 99 100 101; do
+                while nsenter -t "$infra_pid" -n ip "$family" rule del priority "$priority" 2>/dev/null; do :; done
+              done
+              nsenter -t "$infra_pid" -n ip "$family" route flush table 51820 2>/dev/null || true
+            done
+          fi
+
           region=${lib.escapeShellArg cfg.region}
           runtime=/run/gluetun
 
@@ -81,6 +95,19 @@
           chmod 0400 "$config_tmp" "$env_tmp"
           mv "$config_tmp" "$runtime/wireguard/wg0.conf"
           mv "$env_tmp" "$runtime/pia-wireguard.env"
+        '';
+      };
+      gluetunWatchdog = pkgs.writeShellApplication {
+        name = "gluetun-watchdog";
+        runtimeInputs = [
+          pkgs.podman
+          pkgs.systemd
+        ];
+        text = ''
+          case "$(podman inspect gluetun --format '{{.State.Health.Status}}' 2>/dev/null)" in
+            healthy|starting|"") ;;
+            *) systemctl restart vpn-pod.service ;;
+          esac
         '';
       };
     in
@@ -174,7 +201,23 @@
 
         proxy.services.qbittorrent.port = cfg.webuiPort;
 
-        systemd.services.gluetun.serviceConfig.ExecStartPre = getExe piaWireguardConfig;
+        systemd.services.gluetun.serviceConfig.ExecStartPre = getExe gluetunPreStart;
+
+        systemd.services.gluetun-watchdog = {
+          description = "Restart the VPN pod when gluetun is unhealthy";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = getExe gluetunWatchdog;
+          };
+        };
+
+        systemd.timers.gluetun-watchdog = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnCalendar = "*:0/2";
+            AccuracySec = "30s";
+          };
+        };
 
         systemd.services.qbittorrent-refresh = {
           serviceConfig = {
