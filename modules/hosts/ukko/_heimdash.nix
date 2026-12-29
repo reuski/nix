@@ -49,7 +49,6 @@ in
       qbittorrent-api-key.path = config.sops.secrets."qbittorrent/api-key".path;
       sabnzbd-api-key.path = config.sops.secrets."sabnzbd/api-key".path;
       home-assistant-token.path = config.sops.secrets."home-assistant/token".path;
-      vaultwarden-admin-token.path = config.sops.secrets."vaultwarden/admin-token".path;
       calibre-credentials.path = config.sops.secrets."calibre/credentials".path;
       navidrome-credentials.path = config.sops.templates."navidrome-heimdash-credentials".path;
     };
@@ -102,11 +101,12 @@ in
       (card "skaldi" {
         name = "Skaldi";
         kind = "skaldi";
+        checkPath = "/health";
       })
       (card "navidrome" {
         name = "Navidrome";
         kind = "navidrome";
-        checkPath = "";
+        checkPath = "/ping";
         credential = "navidrome-credentials";
       })
       (card "calibre" {
@@ -117,7 +117,6 @@ in
       (card "tome" {
         name = "Tome";
         kind = "tome";
-        checkPath = "";
       })
       (card "trek" {
         name = "TREK";
@@ -161,9 +160,7 @@ in
       })
       (card "vaultwarden" {
         name = "Vaultwarden";
-        kind = "vaultwarden";
         checkPath = "/alive";
-        credential = "vaultwarden-admin-token";
       })
       (card "attic" {
         name = "Attic";

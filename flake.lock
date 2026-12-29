@@ -88,11 +88,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797589268,
-        "narHash": "sha256-H+mOzAmd5nfxJj/glPTZL1SL9xNLbBFSASCVu73ElJc=",
+        "lastModified": 1798356908,
+        "narHash": "sha256-F7h6gB6DIdJdqSRhx/GgmIVrbItGALXSRcuEJowlH+w=",
         "owner": "reuski",
         "repo": "heimdash",
-        "rev": "3f34be5967a5b97c8faf84e6e429c091a82b8e04",
+        "rev": "120c964f0dd2f2f7b49761f95fdd25c8af0aa6fe",
         "type": "github"
       },
       "original": {
