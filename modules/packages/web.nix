@@ -40,14 +40,14 @@
     {
       web-reuski-dev = buildNpmPackage {
         pname = "reuski-dev";
-        version = "0-unstable-2026-12-29";
+        version = "0-unstable-2026-12-30";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "reuski.dev";
-          rev = "3f8abd107747ce81e4e634205b28d726e19c9ce9";
-          hash = "sha256-w4FyTkulmnUPAvPoID13SbtSdmV1UggBcreNmQvP0Lk=";
+          rev = "4406910823f7c3d0afc83f8412f9c4abd7ff16f0";
+          hash = "sha256-bCr7exbyClmCF63fhiAJp+PGtH4ks0R0VRnZJQh7Y04=";
         };
-        npmDepsHash = "sha256-B/MU86VHPsy4Mz/5OShECT9dajxLN/MiJpkPmYZwBPc=";
+        npmDepsHash = "sha256-3BbNE7bcF1ucZtLgcidVka4OMlPly5764jEFDuvD2xg=";
         installPhase = ''
           runHook preInstall
           cp -r _site $out
@@ -57,14 +57,14 @@
 
       web-beebud = nodeService {
         pname = "beebud";
-        version = "0-unstable-2026-12-29";
+        version = "0-unstable-2026-12-30";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "beebud";
-          rev = "904e4a412838268e2346f5a4c21c42f61aa35782";
-          hash = "sha256-ag04/FkEnGn1Ep1NetFjXt+ls3ONUrn0A6RCOgjVC+U=";
+          rev = "c124e635846164df4ee95e3cdd3dade818c116fc";
+          hash = "sha256-i+fO8EUaK58CcCXBiNPSK51BVAEN3gl/b/yeIuJg5uQ=";
         };
-        npmDepsHash = "sha256-u9CxVnDvVo7LMGmTrE/igUBSuL+/8+VVafIg7mtUv4c=";
+        npmDepsHash = "sha256-FDJ/ObwDkLYVKNa/31X9ypzN6qU2j7y6NsHzoI6le4Y=";
       };
 
       web-juttu = nodeService {
@@ -78,7 +78,7 @@
         pname = "hevi-live";
         version = "0-unstable-${inputs.hevi-live.shortRev or "unknown"}";
         src = inputs.hevi-live.outPath;
-        npmDepsHash = "sha256-w6qh4RLaDH6ZygE3j7TUjAUa5CRZ7Vc6Cz1ttbGqY6w=";
+        npmDepsHash = "sha256-z688+s2IL8YJgkU9D+PJh13Fwgs1fcLPRA33W9+kqjU=";
         nativeBuildInputs = [ makeWrapper ];
         installPhase = ''
           runHook preInstall
