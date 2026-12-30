@@ -303,11 +303,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798356764,
-        "narHash": "sha256-isOjaCuBC9JK6KdaYg5d1MRApWhoc234Y9X3msh6XfM=",
+        "lastModified": 1798606836,
+        "narHash": "sha256-0YTPlipekm6hiV9Jns01YJemmlKUT58Y2M0fB7M8n3o=",
         "owner": "reuski",
         "repo": "skaldi",
-        "rev": "c022e724d0edd2a848cafdbaf81508785e84c2b4",
+        "rev": "0c516a9a1c7c298d05b1be62303ee79a53af85a5",
         "type": "github"
       },
       "original": {
