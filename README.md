@@ -159,42 +159,55 @@ git diff --stat -- .sops.yaml secrets/
 
 ## Ukko backups
 
-`rclone:filen:nixbackup/ukko` ([paths and exclusions](modules/hosts/ukko/_services.nix), [timers and retention](modules/nixos/backup.nix)). `-check` reads all data.
+- `rclone:filen:nixbackup/ukko`: [selected service state and Calibre books](modules/hosts/ukko/_services.nix), not the rest of `/srv/media`.
+- [Every four hours](modules/nixos/backup.nix): back up, prune and check. Sunday's `-check` reads all data.
+- Check snapshot paths and export times. Missing inputs can produce a successful partial backup.
 
 ```bash
 systemctl list-timers 'restic-backups-ukko*'
-sudo systemctl start restic-backups-ukko.service
-sudo systemctl start restic-backups-ukko-check.service
-journalctl -u restic-backups-ukko.service -u restic-backups-ukko-check.service -n 80
+journalctl -u restic-backups-ukko.service -u restic-backups-ukko-check.service -u backup-vaultwarden.service -n 80
+findmnt --mountpoint /srv/media
+sudo stat /srv/media/books/metadata.db /var/backup/vaultwarden/db.sqlite3
 sudo restic-ukko snapshots --group-by host
 sudo restic-ukko stats --mode raw-data
 sudo restic-ukko forget --group-by host --dry-run \
   --keep-within 1d --keep-daily 7 --keep-weekly 4 --keep-monthly 3
 ```
 
+| Manual run | Command |
+| --- | --- |
+| Backup, prune and check | `sudo systemctl start restic-backups-ukko.service` |
+| Verify all repository data | `sudo systemctl start restic-backups-ukko-check.service` |
+
 ### Restore
 
-**Never restore over live data.**
+**Never restore over live data.** On a replacement host, keep backup timers disabled until recovery is complete.
 
 ```bash
 SNAP='<snapshot-id>'
-sudo restic-ukko ls "$SNAP"
+sudo restic-ukko ls --long "$SNAP"
 df -h /var/tmp
+```
+
+For recovery, pause timers and wait for both jobs to finish. Skip this step for a staged drill between runs.
+
+```bash
 sudo systemctl stop restic-backups-ukko{,-check}.timer
 systemctl show restic-backups-ukko{,-check}.service -p Id -p ActiveState -p SubState
 ```
 
-Wait for both jobs to finish.
+For a Linkding-only drill, add `--include /var/lib/linkding` to `restore`.
 
 ```sh
 RESTORE=$(sudo mktemp -d /var/tmp/ukko-restore.XXXXXX) &&
-sudo restic-ukko restore "$SNAP" --target "$RESTORE" --verify &&
+sudo restic-ukko restore "${SNAP:?}" --target "$RESTORE" --verify &&
 sudo ls -la "$RESTORE/var"
 ```
 
-- For recovery, stop writers, move live data aside, copy back with ownership, restart and test.
-- Restore Linkding's `backup.sqlite3` as `db.sqlite3` with `assets` and `secretkey.txt`.
-- Restart timers after recovery or drills. Verify before removing staged data.
+- For recovery, stop writers, move live data aside and copy back with ownership. Restart and test before removing staged data.
+- Linkding: install `backup.sqlite3` as `db.sqlite3` with `assets` and `secretkey.txt`.
+- Vaultwarden: copy `$RESTORE/var/backup/vaultwarden/` into `/var/lib/vaultwarden/`. Valheim: extract the chosen save archive.
+- Verify all backup paths and mounts before resuming timers. A missed run can start immediately and prune.
 
 ```bash
 sudo systemctl start restic-backups-ukko{,-check}.timer
