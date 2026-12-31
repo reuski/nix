@@ -40,12 +40,12 @@
     {
       web-reuski-dev = buildNpmPackage {
         pname = "reuski-dev";
-        version = "0-unstable-2026-12-30";
+        version = "0-unstable-2026-12-31";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "reuski.dev";
-          rev = "4406910823f7c3d0afc83f8412f9c4abd7ff16f0";
-          hash = "sha256-bCr7exbyClmCF63fhiAJp+PGtH4ks0R0VRnZJQh7Y04=";
+          rev = "c6f7fb22805c61e55f3aefbef12fd2701c9465fd";
+          hash = "sha256-KEwZSQbH0Wq/mMtyzIuEKPKEohTTwCDf4etDcFhZ/iE=";
         };
         npmDepsHash = "sha256-3BbNE7bcF1ucZtLgcidVka4OMlPly5764jEFDuvD2xg=";
         installPhase = ''
@@ -57,14 +57,14 @@
 
       web-beebud = nodeService {
         pname = "beebud";
-        version = "0-unstable-2026-12-30";
+        version = "0-unstable-2026-12-31";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "beebud";
-          rev = "c124e635846164df4ee95e3cdd3dade818c116fc";
-          hash = "sha256-i+fO8EUaK58CcCXBiNPSK51BVAEN3gl/b/yeIuJg5uQ=";
+          rev = "4d9ab0e2151e1a39c83028c92191f48d8d21f9f9";
+          hash = "sha256-aujyuzKK+/Dg+I9Rx0U6+T4O3aEmVLPUFrqnvaoOXGk=";
         };
-        npmDepsHash = "sha256-FDJ/ObwDkLYVKNa/31X9ypzN6qU2j7y6NsHzoI6le4Y=";
+        npmDepsHash = "sha256-3h3SF5aDJQPxjRUlUUBpireSo7MRrjw566bMUVgXbbE=";
       };
 
       web-juttu = nodeService {
@@ -97,12 +97,12 @@
 
       web-wahuu-games = nodeService {
         pname = "wahuu-games";
-        version = "0-unstable-2026-12-29";
+        version = "0-unstable-2026-12-31";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "30dfad9ee8ea190481eb7b2ae6e27d1995ebac6c";
-          hash = "sha256-/0oZey7/RRBOm/6a/McckH4bDjYoRcPNe5LNQWB0S4M=";
+          rev = "8533c42fa069c0edb868260a787795f145a3114f";
+          hash = "sha256-zH3X4VOZtXVr+zmKBeAX6D/1FJGgljuweGatxcBmfYg=";
         };
         npmDepsHash = "sha256-vEbtc/LroAaAB5Y4SMm9/DGp5wWPTHO6//71ElBnVjs=";
         entryPoint = "src/server/index.ts";
