@@ -88,11 +88,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798719260,
+        "lastModified": 1798744295,
         "narHash": "sha256-I/dhP7FsQqMTiAOBejujXtYiWPAansY/KHfoTkId3yU=",
         "owner": "reuski",
         "repo": "heimdash",
-        "rev": "7f12f4d3aa0ef3acf204a4659ddc34c478d52419",
+        "rev": "67eb7b141fce3399c0dc8ee17de7c311c5ebe54a",
         "type": "github"
       },
       "original": {
@@ -124,11 +124,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798625128,
-        "narHash": "sha256-UJsOFe6Ii5MK8bjpIAvvWugGlc5MQIulBgBoJhVvVmI=",
+        "lastModified": 1798734104,
+        "narHash": "sha256-EBfOTNraBMMW7TN1BMB571D4r5aC3E7eRLOfl+CaSck=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "92be9b8251824b857fdc27ace1b413b00a3a53d3",
+        "rev": "74d075d0d6b249101f52b7c9c2ad9f3967442931",
         "type": "github"
       },
       "original": {
@@ -155,11 +155,11 @@
     "juttu": {
       "flake": false,
       "locked": {
-        "lastModified": 1798439163,
-        "narHash": "sha256-l1nIUzJPms3TR7a/D2Bm21vxrlhnLWTPsC3zPW3epFc=",
+        "lastModified": 1798742908,
+        "narHash": "sha256-JMwWOZrvcaapX9304KwykZP62OZmHflzu0inCMUmlTw=",
         "ref": "refs/heads/main",
-        "rev": "cb0b70b1ba1cee8eeefb9606b92afc879d246a08",
-        "revCount": 78,
+        "rev": "d880bbc9040cffa6af361588f31b8b3e7250c40f",
+        "revCount": 79,
         "type": "git",
         "url": "ssh://git@github.com/reuski/juttu"
       },

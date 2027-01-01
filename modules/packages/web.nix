@@ -57,12 +57,12 @@
 
       web-beebud = nodeService {
         pname = "beebud";
-        version = "0-unstable-2026-12-31";
+        version = "0-unstable-2027-01-01";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "beebud";
-          rev = "4d9ab0e2151e1a39c83028c92191f48d8d21f9f9";
-          hash = "sha256-aujyuzKK+/Dg+I9Rx0U6+T4O3aEmVLPUFrqnvaoOXGk=";
+          rev = "e09264b45233835da0f84a01de61eb138f5e2f02";
+          hash = "sha256-kgOqK0ghRXLK3un4xsOUEuZc0VRmOXxOasxsN/aSiL8=";
         };
         npmDepsHash = "sha256-3h3SF5aDJQPxjRUlUUBpireSo7MRrjw566bMUVgXbbE=";
       };
@@ -97,12 +97,12 @@
 
       web-wahuu-games = nodeService {
         pname = "wahuu-games";
-        version = "0-unstable-2026-12-31";
+        version = "0-unstable-2027-01-01";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "8533c42fa069c0edb868260a787795f145a3114f";
-          hash = "sha256-zH3X4VOZtXVr+zmKBeAX6D/1FJGgljuweGatxcBmfYg=";
+          rev = "0f26ba92a23ea65848788f6d07741553a79b2a78";
+          hash = "sha256-sus4XD6VRdaagvlfyw04ejtIHSESq0UsrNFQagpZQIo=";
         };
         npmDepsHash = "sha256-vEbtc/LroAaAB5Y4SMm9/DGp5wWPTHO6//71ElBnVjs=";
         entryPoint = "src/server/index.ts";
