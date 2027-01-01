@@ -1,5 +1,11 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
+  hagezi = "https://hagezi-mirror.dnsbunker.org/adblock";
   localAddress = "192.168.1.11";
   publicDomains = [
     config.proxy.services.actual.domain
@@ -59,7 +65,10 @@ in
       filtering = {
         protection_enabled = true;
         filtering_enabled = true;
+        filters_update_interval = 8;
+        blocked_services.ids = [ ];
         parental_enabled = false;
+        safebrowsing_enabled = false;
         safe_search.enabled = false;
         rewrites = [
           {
@@ -93,12 +102,14 @@ in
         {
           enabled = true;
           id = 1792287243;
-          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt";
+          name = "HaGeZi Pro";
+          url = "${hagezi}/pro.txt";
         }
         {
           enabled = true;
           id = 1792287244;
-          url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt";
+          name = "HaGeZi Threat Intelligence Feeds";
+          url = "${hagezi}/tif.txt";
         }
       ];
       querylog = {
@@ -133,6 +144,24 @@ in
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
     serviceConfig.StateDirectoryMode = "0700";
+  };
+
+  systemd.services.adguard-filter-check = {
+    description = "Notify ntfy if AdGuard Home blocklists stop updating";
+    startAt = "daily";
+    serviceConfig = {
+      Type = "oneshot";
+      DynamicUser = true;
+      SupplementaryGroups = [ "systemd-journal" ];
+    };
+    path = [ pkgs.curl ];
+    script = lib.concatMapStringsSep "\n" (filter: ''
+      if ! journalctl -q -u adguardhome.service --since '48 hours ago' -n 1 \
+        -g 'filter updated id=${toString filter.id} ' | grep -Eq 'rules_count=[1-9][0-9]{5,}'; then
+        curl -fsS --max-time 10 --data-raw \
+          ${lib.escapeShellArg "${config.networking.hostName} // No healthy ${filter.name} update in 48h"} "${config.alerts.ntfy}"
+      fi
+    '') (lib.filter (f: f.enabled) config.services.adguardhome.settings.filters);
   };
 
   systemd.services.deploy = {
