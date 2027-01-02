@@ -40,14 +40,14 @@
     {
       web-reuski-dev = buildNpmPackage {
         pname = "reuski-dev";
-        version = "0-unstable-2026-12-31";
+        version = "0-unstable-2027-01-02";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "reuski.dev";
-          rev = "c6f7fb22805c61e55f3aefbef12fd2701c9465fd";
-          hash = "sha256-KEwZSQbH0Wq/mMtyzIuEKPKEohTTwCDf4etDcFhZ/iE=";
+          rev = "843149d1c7135ef27a9db54193db825cbaed44cf";
+          hash = "sha256-f77srqItHCKwYE5a6YcbOmT002icDA2OkH9TkHpkf00=";
         };
-        npmDepsHash = "sha256-3BbNE7bcF1ucZtLgcidVka4OMlPly5764jEFDuvD2xg=";
+        npmDepsHash = "sha256-zLXgB4AFJskD4HBxt0bDKdZKK4oD0A/Kgl7vUw+CtxE=";
         installPhase = ''
           runHook preInstall
           cp -r _site $out
@@ -97,12 +97,12 @@
 
       web-wahuu-games = nodeService {
         pname = "wahuu-games";
-        version = "0-unstable-2027-01-01";
+        version = "0-unstable-2027-01-02";
         src = fetchFromGitHub {
           owner = "reuski";
           repo = "wahuu.games";
-          rev = "0f26ba92a23ea65848788f6d07741553a79b2a78";
-          hash = "sha256-sus4XD6VRdaagvlfyw04ejtIHSESq0UsrNFQagpZQIo=";
+          rev = "89f3e9462c55c0255176d39b2837bf61851fd8fd";
+          hash = "sha256-fW1Y8gOqzzuAQspXsX6wSkFV7fkC067gqguqC/PeEqM=";
         };
         npmDepsHash = "sha256-vEbtc/LroAaAB5Y4SMm9/DGp5wWPTHO6//71ElBnVjs=";
         entryPoint = "src/server/index.ts";
